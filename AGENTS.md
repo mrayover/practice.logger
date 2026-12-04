@@ -1,3 +1,5 @@
+> **December 4, 2026 — forward roadmap:** See [Integrated Musician's Workspace and Study Packs](PRACTICE_LOGGER_INTEGRATION_ROADMAP.md) for remaining practice.logger development, including Block/Transcribe/visual refinements, live Composer accompaniment and C7 recovery, Chord Notepad, portable .pl Study Packs, adaptive courses and the separate Homestead integration boundary. It supersedes earlier remaining-feature sequencing and isolated-Composer restrictions only where explicitly extended. Existing delivery history and data/verification policies remain; each implementation increment and F1 require separate owner authorization.
+
 ## November 20 — Earned Blocks history and inventory
 
 Log and Playground share the authoritative placement completion snapshots. Room 30 and complete ZIP 15 add frozen Goal titles and one spending receipt per consumed reward. Never backfill unsupported completion facts or Goal titles. Only a gameplay integration may call the transactional consumption contract. Movement and inventory browsing create no spend or arrangement rows. [Behavior and integration](docs/PLAYGROUND_SPEC.md) · [Verification and delivery](CURRENT_STATE.md).

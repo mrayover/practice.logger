@@ -1,3 +1,5 @@
+> **December 4, 2026 — forward roadmap:** See [Integrated Musician's Workspace and Study Packs](PRACTICE_LOGGER_INTEGRATION_ROADMAP.md) for remaining practice.logger development, including Block/Transcribe/visual refinements, live Composer accompaniment and C7 recovery, Chord Notepad, portable .pl Study Packs, adaptive courses and the separate Homestead integration boundary. It supersedes earlier remaining-feature sequencing and isolated-Composer restrictions only where explicitly extended. Existing delivery history and data/verification policies remain; each implementation increment and F1 require separate owner authorization.
+
 # practice.logger · Earned Blocks
 
 Open **Log → Earned Blocks** for lifetime counts and the practice history behind each reward. **Playground → Blocks** shows lifetime earned, used, and available counts from the same records. Use a complete ZIP backup to carry the history and inventory to a new install. [Behavior](docs/PLAYGROUND_SPEC.md) · [Delivery and verification](CURRENT_STATE.md).

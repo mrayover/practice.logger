@@ -1,3 +1,5 @@
+> **December 4, 2026 — forward roadmap:** See [Integrated Musician's Workspace and Study Packs](PRACTICE_LOGGER_INTEGRATION_ROADMAP.md) for remaining practice.logger development, including Block/Transcribe/visual refinements, live Composer accompaniment and C7 recovery, Chord Notepad, portable .pl Study Packs, adaptive courses and the separate Homestead integration boundary. It supersedes earlier remaining-feature sequencing and isolated-Composer restrictions only where explicitly extended. Existing delivery history and data/verification policies remain; each implementation increment and F1 require separate owner authorization.
+
 > November17 Composer scope. C6A implements offline WAV and M4A/AAC backing-track export. C6B implements Standard MIDI File Type 1 for the Current Loop or Full Arrangement. MusicXML is deferred from embedded compose.logger V1. Earlier MusicXML approval wording below is historical. C7 requires a separate assignment. [Current verification and delivery](CURRENT_STATE.md).
 
 ## Playground Home Foundation
