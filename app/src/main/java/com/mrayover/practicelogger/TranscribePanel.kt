@@ -247,12 +247,12 @@ internal fun TranscribePanel(blockId: String, images: ImageReferenceViewModel, v
 }
 
 @Composable
-internal fun EmbeddedReferencePiano(player: LibraryAudioController, keyHeight: Dp) {
+internal fun EmbeddedReferencePiano(player: LibraryAudioController, keyHeight: Dp, compact: Boolean = false) {
     val context = LocalContext.current
     var reset by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf<String?>(null) }
     val engine = remember(context, player) { PianoAudioEngine(context, player) { error = it; reset++ } }
     DisposableEffect(engine) { onDispose { engine.close() } }
-    PianoKeyboard({ token, note -> engine.noteOn(token, note); Unit }, engine::noteOff, engine::stopAll, resetToken = reset, keyHeight = keyHeight)
+    PianoKeyboard({ token, note -> engine.noteOn(token, note); Unit }, engine::noteOff, engine::stopAll, resetToken = reset, keyHeight = keyHeight, compact = compact)
     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 }

@@ -39,7 +39,7 @@ internal fun rememberAudioDisplayState(player: LibraryAudioController): State<Li
 @OptIn(ExperimentalLayoutApi::class)
 @Composable fun LibraryAudioScreen(asset: MediaAsset, close: () -> Unit, vm: LibraryAudioViewModel = viewModel(), onChangeAudio: (() -> Unit)? = null, stopwatch: (@Composable () -> Unit)? = null, onRecordReference: (() -> Unit)? = null,
     workspaceControls: (@Composable () -> Unit)? = null, recordingControls: (@Composable () -> Unit)? = null,
-    hideReferenceWaveform: Boolean = false, workspaceBusy: Boolean = false) {
+    hideReferenceWaveform: Boolean = false, workspaceBusy: Boolean = false, chordVm: ChordDocumentViewModel? = null) {
     val standalone = onChangeAudio != null
     val player = vm.controller
     val state by rememberAudioDisplayState(player)
@@ -100,7 +100,7 @@ internal fun rememberAudioDisplayState(player: LibraryAudioController): State<Li
     }
     val details: @Composable () -> Unit = {
         if (!standalone || !hideReferenceWaveform)
-            AudioWaveformView(vm.waveform, state, markers, timeline, ::viewport, player::seek, { a, b -> player.range(a, b) })
+            AudioWaveformView(vm.waveform, state, markers, timeline, ::viewport, player::seek, { a, b -> player.range(a, b) }, compact = standalone)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(audioTimestamp(timeline.timeAt(0f)), style = MaterialTheme.typography.bodySmall)
             Text(audioTimestamp(timeline.timeAt(1f)), style = MaterialTheme.typography.bodySmall)
@@ -132,7 +132,7 @@ internal fun rememberAudioDisplayState(player: LibraryAudioController): State<Li
         OutlinedCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(8.dp)) {
                 TextButton(onClick = {
-                    if (marker.endMs != null) player.range(marker.startMs, marker.endMs)
+                    if (marker.endMs != null) { vm.selectSection(marker.id); player.range(marker.startMs, marker.endMs) }
                     else player.repeatRange(false)
                     player.seek(marker.startMs)
                     viewport(AudioTimeline(duration).copy(spanMs = minOf(10000.0, duration.toDouble())).let {
@@ -153,36 +153,37 @@ internal fun rememberAudioDisplayState(player: LibraryAudioController): State<Li
         Text("No master markers yet.", style = MaterialTheme.typography.bodySmall)
     }
     if (onChangeAudio != null) {
-        val pianoHeight = if (compactHeight) 104.dp else 144.dp
-        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 12.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                TextButton(onClick = close, enabled = !workspaceBusy, modifier = Modifier.testTag("audio-close")) { Text("Back") }
+        val pianoHeight = if (compactHeight) 60.dp else 84.dp
+        Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = 10.dp)) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                TextButton(onClick = close, enabled = !workspaceBusy, modifier = Modifier.align(androidx.compose.ui.Alignment.CenterStart).testTag("audio-close")) { Text("Back") }
                 PageHeading("Transcribe", style = MaterialTheme.typography.titleLarge)
             }
             stopwatch?.invoke()
             LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("standalone-transcribe"),
-                verticalArrangement = Arrangement.spacedBy(4.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
+                verticalArrangement = Arrangement.spacedBy(2.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
                 item {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Text(asset.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 2)
+                        Text(asset.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1)
                         TextButton(onClick = onChangeAudio, enabled = !workspaceBusy) { Text("Change") }
                     }
                     details()
-                    transport()
-                    workspaceControls?.invoke()
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        TextButton(onClick = { pianoExpanded = !pianoExpanded }, modifier = Modifier.testTag("transcribe-piano")) { Text("Piano") }
-                        TextButton(onClick = { markersExpanded = !markersExpanded }, modifier = Modifier.testTag("transcribe-markers")) {
-                            Text("Markers & sections (${markers.size})")
-                        }
-                        if (onRecordReference != null) TextButton(onClick = { player.pause(); onRecordReference() }, enabled = !workspaceBusy) { Text("Record Reference") }
+                    if (chordVm != null) ChordNotepad(chordVm, asset.id, markers.find { it.id == vm.selectedMarkerId && it.endMs != null }, state)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text("Markers & sections (${markers.size})", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        TextButton(onClick = { markersExpanded = !markersExpanded }, modifier = Modifier.testTag("transcribe-markers")) { Text(if (markersExpanded) "Collapse" else "Expand") }
                     }
-                    if (pianoExpanded) EmbeddedReferencePiano(player, pianoHeight)
-                    if (markersExpanded) { annotationControls(); if (markers.isEmpty()) noMarkers() }
+                    if (markersExpanded) {
+                        TextButton(onClick = { vm.selectSection(null) }) { Text("Reference scratchpad") }
+                        annotationControls(); if (markers.isEmpty()) noMarkers()
+                    }
                 }
                 if (markersExpanded) items(markers, key = { it.id }) { markerRow(it) }
+                item { workspaceControls?.invoke(); transport() }
+                if (onRecordReference != null) item { TextButton(onClick = { player.pause(); onRecordReference() }, enabled = !workspaceBusy) { Text("Record Reference") } }
             }
             HorizontalDivider()
+            EmbeddedReferencePiano(player, pianoHeight, compact = true)
             recordingControls?.invoke()
         }
     } else {
@@ -230,7 +231,7 @@ internal fun rememberAudioDisplayState(player: LibraryAudioController): State<Li
         }
     }
     deleteId?.let { id -> AlertDialog(onDismissRequest = { if (!vm.saving) deleteId = null }, title = { Text("Delete master marker?") },
-        text = { Text("Delete the marker and its note? The recording is kept.") },
+        text = { Text("Delete this marker, its chord chart and notes? The audio is kept.") },
         confirmButton = { TextButton(onClick = { vm.delete(id) { deleteId = null } }, enabled = !vm.saving) { Text("Delete marker") } },
         dismissButton = { TextButton(onClick = { deleteId = null }, enabled = !vm.saving) { Text("Cancel") } }) }
 }

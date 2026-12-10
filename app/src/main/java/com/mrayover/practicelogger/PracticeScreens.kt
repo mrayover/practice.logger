@@ -173,6 +173,9 @@ private fun BlockReady(bundle: SessionBundle, current: Placement, vm: PracticeVi
         key(current.id) { BlockReady(bundle, current, vm, recordings, onNavigationCancelled) }
         return
     }
+    if (current.blockType == "TRANSCRIBE") {
+        TranscribeBlockWorkspace(TranscribeBlockHost(bundle, vm, images, goalName, onHome)); return
+    }
     val activity = LocalContext.current as? android.app.Activity
     DisposableEffect(current.id, vm, recordings) {
         vm.enterFocusedPlacement(current); recordings.enterBlock(current.sourceBlockId)
@@ -217,7 +220,7 @@ private fun BlockReady(bundle: SessionBundle, current: Placement, vm: PracticeVi
     val freeTake = freeTakes.find { it.id == freeId } ?: freeTakes.firstOrNull()
     val loopTake = loopTakes.find { it.id == loopId } ?: loopTakes.firstOrNull()
     var leaving by rememberSaveable(current.id) { mutableStateOf(false) }
-    val awaiting = current.activeMs >= current.configuredMs && !current.overtimeAccepted
+    val awaiting = current.timingMode != "FREE" && current.activeMs >= current.configuredMs && !current.overtimeAccepted
     val audioBusy = recordings.recording || recordings.busy || recordings.reviewTake != null
     fun performPracticeAction(action: String) {
         if (action == "leave") leaving = true else vm.finish(action, note, preserveNote = true)
@@ -267,9 +270,9 @@ private fun BlockReady(bundle: SessionBundle, current: Placement, vm: PracticeVi
                 if (vm.preparing) Text("Prep", style = MaterialTheme.typography.labelLarge)
             }
             Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceVariant) {
-                Text(if (current.overtimeAccepted) "+" + practiceTime(current.activeMs - current.configuredMs) else practiceTime(current.configuredMs - current.activeMs, roundUp = true),
+                Text(if (current.timingMode == "FREE") practiceTime(current.activeMs) else if (current.overtimeAccepted) "+" + practiceTime(current.activeMs - current.configuredMs) else practiceTime(current.configuredMs - current.activeMs, roundUp = true),
                     style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp).testTag("practice-timer").semantics {
-                        contentDescription = if (current.overtimeAccepted) "Overtime " + practiceTime(current.activeMs - current.configuredMs) else "Time remaining " + practiceTime(current.configuredMs - current.activeMs, roundUp = true)
+                        contentDescription = if (current.timingMode == "FREE") "Active time " + practiceTime(current.activeMs) else if (current.overtimeAccepted) "Overtime " + practiceTime(current.activeMs - current.configuredMs) else "Time remaining " + practiceTime(current.configuredMs - current.activeMs, roundUp = true)
 
                     })
             }

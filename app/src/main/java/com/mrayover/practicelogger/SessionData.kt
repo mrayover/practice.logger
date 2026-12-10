@@ -34,7 +34,9 @@ data class Placement(
     val overtimeAccepted: Boolean = false,
     val note: String = "",
     val lastUsedBpm: Int? = null,
-    @ColumnInfo(defaultValue = "0") val prepMs: Long = 0
+    @ColumnInfo(defaultValue = "0") val prepMs: Long = 0,
+    @ColumnInfo(defaultValue = "'PRACTICE'") val blockType: String = "PRACTICE",
+    @ColumnInfo(defaultValue = "'TIMED'") val timingMode: String = "TIMED"
 )
 
 data class SessionBundle(
@@ -76,7 +78,7 @@ fun advancePractice(placement: Placement, deltaMs: Long): Placement {
     require(placement.configuredMs > 0 && placement.activeMs >= 0)
     if (placement.outcome != "PENDING") return placement
     val sum = if (Long.MAX_VALUE - placement.activeMs < deltaMs) Long.MAX_VALUE else placement.activeMs + deltaMs
-    return placement.copy(activeMs = if (placement.overtimeAccepted) sum else minOf(sum, placement.configuredMs))
+    return placement.copy(activeMs = if (placement.timingMode == "FREE" || placement.overtimeAccepted) sum else minOf(sum, placement.configuredMs))
 }
 
 val SESSION_MIGRATION_1_2 = object : Migration(1, 2) {
@@ -130,7 +132,7 @@ class SessionRepository(private val db: BlockDatabase, private val now: () -> Lo
 
     private suspend fun insertBlock(sessionId: String, block: Block, position: Int) {
         dao.insert(Placement(UUID.randomUUID().toString(), sessionId, block.id, block.name, block.action,
-            block.tempo, block.notes, position, block.durationMinutes.toLong() * 60_000L))
+            block.tempo, block.notes, position, block.durationMinutes.toLong() * 60_000L, blockType = block.blockType, timingMode = block.timingMode))
     }
     suspend fun setDuration(placementId: String, milliseconds: Long) = db.withTransaction {
         require(milliseconds > 0)
@@ -174,7 +176,7 @@ class SessionRepository(private val db: BlockDatabase, private val now: () -> Lo
         rows.forEachIndexed { index, row ->
             val block = checkNotNull(blocks[index])
             dao.insert(Placement(UUID.randomUUID().toString(), session.id, block.id, block.name, block.action,
-                block.tempo, block.notes, index, row.configuredMs))
+                block.tempo, block.notes, index, row.configuredMs, blockType = block.blockType, timingMode = block.timingMode))
         }
         session.id
     }
@@ -189,7 +191,7 @@ class SessionRepository(private val db: BlockDatabase, private val now: () -> Lo
         db.goals().insert(GoalSession(session.id, goalId))
         blocks.forEachIndexed { i, block ->
             dao.insert(Placement(UUID.randomUUID().toString(), session.id, block.id, block.name, block.action,
-                block.tempo, block.notes, i, block.durationMinutes.toLong() * 60_000L))
+                block.tempo, block.notes, i, block.durationMinutes.toLong() * 60_000L, blockType = block.blockType, timingMode = block.timingMode))
         }
         session.id
     }

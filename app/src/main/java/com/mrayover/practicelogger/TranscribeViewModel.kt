@@ -25,10 +25,18 @@ class TranscribeViewModel(application: Application) : AndroidViewModel(applicati
     private var selectedGoalId by mutableStateOf<String?>(null)
     var audioId by mutableStateOf<String?>(null); private set
     private var completionTime by mutableStateOf<Long?>(null)
+    private var overtime = false
     private var visible = false
     private var foreground = false
     private var contextVersion = 0
 
+    private var selectedMode by mutableStateOf("FREE")
+    private var selectedDuration by mutableLongStateOf(300000)
+    val timingMode get() = draft?.timingMode ?: selectedMode
+    val configuredMs get() = draft?.configuredMs ?: selectedDuration
+    val timeReached get() = timingMode == "TIMED" && elapsedMs >= configuredMs
+    fun configure(mode: String, minutes: Int) { if (!hasActivity && !busy && mode in listOf("TIMED", "FREE") && minutes in 1..1440) { selectedMode = mode; selectedDuration = minutes * 60000L } }
+    fun pause() { interrupt() }
     val goalId get() = if (hasActivity) draft?.goalId else selectedGoalId
     val activityId get() = draft?.id
     val hasActivity get() = draft != null
@@ -50,7 +58,7 @@ class TranscribeViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             while (isActive) {
                 delay(200)
-                if (running) elapsedMs = clock.elapsed
+                if (running) { elapsedMs = clock.elapsed; if (timeReached && !overtime) { freeze(); persist { checkpoint() }; message = "Time reached. Finish or continue." } }
             }
         }
     }
@@ -117,7 +125,7 @@ class TranscribeViewModel(application: Application) : AndroidViewModel(applicati
         if (!ready || finishing) return@command
         if (draft == null) {
             val created = TranscribeActivity(UUID.randomUUID().toString(), System.currentTimeMillis(),
-                goalId = selectedGoalId, audioId = audioId)
+                goalId = selectedGoalId, audioId = audioId, timingMode = selectedMode, configuredMs = selectedDuration)
             draft = db.withTransaction {
                 dao.unfinished() ?: created.copy(audioId = created.audioId?.takeIf {
                     db.media().find(it)?.category == "AUDIO"
@@ -141,7 +149,7 @@ class TranscribeViewModel(application: Application) : AndroidViewModel(applicati
             try {
                 if (draft == null) {
                     val newActivity = TranscribeActivity(UUID.randomUUID().toString(),
-                        System.currentTimeMillis(), goalId = selectedGoalId, audioId = audioId)
+                        System.currentTimeMillis(), goalId = selectedGoalId, audioId = audioId, timingMode = selectedMode, configuredMs = selectedDuration)
                     draft = db.withTransaction {
                         dao.unfinished() ?: newActivity.copy(
                             audioId = newActivity.audioId?.takeIf { db.media().find(it)?.category == "AUDIO" }
@@ -154,6 +162,7 @@ class TranscribeViewModel(application: Application) : AndroidViewModel(applicati
                 // Retry a failed pause/metadata checkpoint before counting again.
                 checkpoint()
                 if (canRun(version)) {
+                    overtime = timeReached
                     clock.start()
                     running = true
                     message = null
@@ -172,6 +181,7 @@ class TranscribeViewModel(application: Application) : AndroidViewModel(applicati
             checkpoint(completionTime)
             draft = null
             completionTime = null
+            overtime = false
             committedMs = 0
             clock.reset()
             elapsedMs = 0

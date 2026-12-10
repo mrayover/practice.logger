@@ -19,7 +19,9 @@ data class TranscribeActivity(
     val completedAt: Long? = null,
     val activeMs: Long = 0,
     val goalId: String? = null,
-    val audioId: String? = null
+    val audioId: String? = null,
+    @ColumnInfo(defaultValue = "'FREE'") val timingMode: String = "FREE",
+    @ColumnInfo(defaultValue = "300000") val configuredMs: Long = 300000
 )
 
 @Dao

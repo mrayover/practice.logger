@@ -82,7 +82,7 @@ import kotlinx.coroutines.launch
                 TextButton(onClick = { shift(-12) }, enabled = first - 12 >= 24,
                     modifier = Modifier.semantics { contentDescription = "Previous octave" }) { Text("−8ve") }
                 Column(
-                    Modifier.weight(1f).heightIn(min = 48.dp).testTag("piano-range-handle")
+                    Modifier.weight(1f).heightIn(min = if (compact) 36.dp else 48.dp).testTag("piano-range-handle")
                         .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
                         .draggable(rangeDrag, Orientation.Horizontal, onDragStarted = { dragRemainder = 0f })
                         .semantics {

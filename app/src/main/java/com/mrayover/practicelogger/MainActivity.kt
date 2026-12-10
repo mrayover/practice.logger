@@ -518,6 +518,8 @@ class MainActivity : ComponentActivity() {
     var categoryId by rememberSaveable { mutableStateOf(initial.categoryId) }
     var sourceId by rememberSaveable { mutableStateOf(initial.sourceId) }
     var sourceLocation by rememberSaveable { mutableStateOf(initial.sourceLocation) }
+    var blockType by rememberSaveable { mutableStateOf(initial.blockType) }
+    var timingMode by rememberSaveable { mutableStateOf(initial.timingMode) }
     var submitted by rememberSaveable { mutableStateOf(false) }
     var discard by rememberSaveable { mutableStateOf(false) }
     var archiveConfirm by rememberSaveable { mutableStateOf(false) }
@@ -526,7 +528,7 @@ class MainActivity : ComponentActivity() {
     var primaryEdited by rememberSaveable { mutableStateOf(false) }
     val primary = if (primaryEdited) pickedPrimary else savedPrimary
     val draft = BlockDraft(name, action, duration, tempo, notes, primary.takeIf { primaryEdited }, primaryEdited,
-        categoryId = categoryId, sourceId = sourceId, sourceLocation = sourceLocation)
+        categoryId = categoryId, sourceId = sourceId, sourceLocation = sourceLocation, blockType = blockType, timingMode = timingMode)
     val errors = if (submitted) draft.errors() else emptyMap()
     fun leave() { if (!busy) { if (draft != initial || images.editor.dirty) discard = true else images.discardEditor(onCancel) } }
     BackHandler { leave() }
@@ -561,6 +563,10 @@ class MainActivity : ComponentActivity() {
                     EditorField("Tempo reference (BPM, optional)", tempo, { tempo = it }, errors["tempo"], busy, singleLine = true, numeric = true)
                 }
             }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (type in listOf("PRACTICE", "TRANSCRIBE")) FilterChip(selected = blockType == type, onClick = { blockType = type }, label = { Text(if (type == "PRACTICE") "Practice" else "Transcribe") }, enabled = !busy)
+            }
+            TimingModePicker(timingMode, !busy) { timingMode = it }
             PrimaryGoalPicker(primary, enabled = !busy) { selected ->
                 pickedPrimary = selected; primaryEdited = selected != savedPrimary
             }

@@ -29,6 +29,7 @@ class LibraryAudioViewModel(app: Application) : AndroidViewModel(app) {
     private var blockKey: Pair<String, String>? = null
     private var lastSaved: BlockAudioState? = null
     var selectedMarkerId by mutableStateOf<String?>(null); private set
+    fun selectSection(id: String?) { selectedMarkerId = id }
     var blockAudioError by mutableStateOf<String?>(null); private set
     var switching by mutableStateOf(false); private set
     internal var sourceEditBusy by mutableStateOf(false)
@@ -168,7 +169,7 @@ class LibraryAudioViewModel(app: Application) : AndroidViewModel(app) {
         val mediaId = id ?: return
         saving = true; message = null
         viewModelScope.launch {
-            try { markers.save(mediaId, markerId, start, end, label, note); done() }
+            try { val saved = markers.save(mediaId, markerId, start, end, label, note); if (end != null) selectedMarkerId = saved.id; done() }
             catch (failure: Exception) { message = failure.message ?: "Could not save marker. Try again." }
             finally { saving = false }
         }

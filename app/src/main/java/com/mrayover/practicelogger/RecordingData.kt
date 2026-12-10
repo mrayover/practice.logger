@@ -65,7 +65,7 @@ val FREE_RECORDING_MIGRATION_5_6 = object : Migration(5, 6) {
     }
 }
 
-data class PendingTake(val id: String, val blockId: String?, val createdAt: Long, val file: File, val phrase: PhraseSpec? = null, val imported: ImportedAudioInfo? = null, val transcribeActivityId: String? = null)
+data class PendingTake(val id: String, val blockId: String?, val createdAt: Long, val file: File, val phrase: PhraseSpec? = null, val imported: ImportedAudioInfo? = null, val transcribeActivityId: String? = null, val transcribeContext: String? = null)
 
 /** Only generated UUID names are ever resolved inside this private directory. No user paths. */
 class TakeRepository(private val db: BlockDatabase, private val directory: File,
@@ -123,6 +123,7 @@ class TakeRepository(private val db: BlockDatabase, private val directory: File,
         val take = inspected.copy(fileName = target.name)
         try {
             db.withTransaction { take.blockId?.let { checkNotNull(db.blocks().find(it)) }; dao.insert(take)
+                pending.transcribeContext?.let { validateTranscribeContext(it); db.chordDocuments().context(TranscribeTakeContext(take.id, it)) }
                 pending.transcribeActivityId?.let { id ->
                     check(take.blockId == null && take.mode == "FREE")
                     checkNotNull(db.transcribeActivities().find(id))

@@ -22,7 +22,7 @@ fun parseAudioSeconds(text: String): Long? = text.toDoubleOrNull()?.takeIf { it.
 /** Reusable presentation: viewport + source timestamps, no Library or practice ownership. */
 @Composable fun AudioWaveformView(waveform: AudioWaveform?, state: LibraryAudioState, markers: List<MasterAudioMarker>,
     timeline: AudioTimeline, onTimeline: (AudioTimeline) -> Unit, seek: (Long) -> Unit, range: (Long, Long) -> Unit,
-    modifier: Modifier = Modifier) {
+    modifier: Modifier = Modifier, compact: Boolean = false) {
     val primary = MaterialTheme.colorScheme.primary
     val outline = MaterialTheme.colorScheme.outline
     val tertiary = MaterialTheme.colorScheme.tertiary
@@ -35,7 +35,7 @@ fun parseAudioSeconds(text: String): Long? = text.toDoubleOrNull()?.takeIf { it.
     val transform = rememberTransformableState { zoom, pan, _ ->
         onTimeline(latestTimeline.transform(zoom, pan.x / viewportWidth))
     }
-    BoxWithConstraints(modifier.fillMaxWidth().height(112.dp).onSizeChanged { viewportWidth = it.width.toFloat().coerceAtLeast(1f) }.testTag("audio-waveform")) {
+    BoxWithConstraints(modifier.fillMaxWidth().height(if (compact) 64.dp else 112.dp).onSizeChanged { viewportWidth = it.width.toFloat().coerceAtLeast(1f) }.testTag("audio-waveform")) {
         val width = constraints.maxWidth.toFloat()
         val density = LocalDensity.current
         Canvas(Modifier.fillMaxSize().transformable(transform)

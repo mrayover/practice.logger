@@ -6,8 +6,10 @@ import java.util.UUID
 
 data class BlockDraft(val name: String = "", val action: String = "", val duration: String = "5", val tempo: String = "", val notes: String = "",
     val primaryGoalId: String? = null, val primaryGoalChanged: Boolean = false,
-    val categoryId: String? = null, val sourceId: String? = null, val sourceLocation: String = "") {
+    val categoryId: String? = null, val sourceId: String? = null, val sourceLocation: String = "", val blockType: String = "PRACTICE", val timingMode: String = "TIMED") {
     fun errors(): Map<String, String> = buildMap {
+        if (blockType !in listOf("PRACTICE", "TRANSCRIBE")) put("blockType", "Choose a Block type.")
+        if (timingMode !in listOf("TIMED", "FREE")) put("timingMode", "Choose a timing mode.")
         if (sourceLocation.length > 160) put("sourceLocation", "Use 160 characters or fewer.")
         if (name.isBlank()) put("name", "Enter a name.")
         if (action.isBlank()) put("action", "Describe what to practice.")
@@ -16,7 +18,7 @@ data class BlockDraft(val name: String = "", val action: String = "", val durati
     }
     companion object {
         fun from(block: Block) = BlockDraft(block.name, block.action, block.durationMinutes.toString(), block.tempo?.toString() ?: "", block.notes, categoryId = block.categoryId,
-            sourceId = block.sourceId, sourceLocation = block.sourceLocation)
+            sourceId = block.sourceId, sourceLocation = block.sourceLocation, blockType = block.blockType, timingMode = block.timingMode)
     }
 }
 
@@ -86,7 +88,7 @@ class BlockRepository(private val db: BlockDatabase, private val now: () -> Long
             notes = draft.notes.trim(), archived = previous?.archived ?: false,
             createdAt = previous?.createdAt ?: timestamp, updatedAt = timestamp,
             categoryId = draft.categoryId, sourceId = draft.sourceId,
-            sourceLocation = if (draft.sourceId == null) "" else draft.sourceLocation.trim()
+            sourceLocation = if (draft.sourceId == null) "" else draft.sourceLocation.trim(), blockType = draft.blockType, timingMode = draft.timingMode
         )
         if (previous == null) db.blocks().insert(block) else check(db.blocks().update(block) == 1)
         if (draft.primaryGoalChanged) {

@@ -21,8 +21,9 @@ import android.app.Activity
 
 @Composable
 internal fun StandaloneTranscribeScreen(
-    media: MediaLibraryViewModel, timer: TranscribeViewModel, goals: List<GoalBundle>, onBack: () -> Unit
+    media: MediaLibraryViewModel, timer: TranscribeViewModel, goals: List<GoalBundle>, onBack: () -> Unit, blockHost: TranscribeBlockHost? = null
 ) {
+    val chords: ChordDocumentViewModel = viewModel(key = "transcribe-chord-documents")
     val recorder: RecordingViewModel = viewModel(key = "transcribe-personal-recorder")
     val click: ToolsViewModel = viewModel(key = "transcribe-metronome")
     val audio: LibraryAudioViewModel = viewModel(key = "transcribe-reference-player")
@@ -32,7 +33,7 @@ internal fun StandaloneTranscribeScreen(
     val audioState by rememberAudioDisplayState(audio.controller)
     LaunchedEffect(audioState.playing) { if (audioState.playing) recorder.stopPlayback() }
     DisposableEffect(lifecycle, recorder, click) {
-        recorder.enterBlock(null)
+        recorder.enterBlock(blockHost?.placement?.sourceBlockId)
         click.enter("metronome")
         val unbindClick = click.bindTranscribeOutput(audio.controller)
         val unbindRecorder = recorder.bindTranscribeOutput(audio.controller)
@@ -51,18 +52,26 @@ internal fun StandaloneTranscribeScreen(
         }
     }
     val recordingBusy = recorder.recording || recorder.busy || recorder.reviewTake != null
-    val recording: @Composable () -> Unit = {
-        TranscribeFreeRecord(timer, recorder, audio.controller) { reviewingTake = it }
-    }
     val assets by media.assets.collectAsStateWithLifecycle()
-    val selectedId = timer.audioId
+    var blockAudioId by rememberSaveable(blockHost?.placement?.id) { mutableStateOf<String?>(null) }
+    val blockLinks = blockHost?.images?.links?.collectAsStateWithLifecycle()?.value.orEmpty()
+    val selectedId = if (blockHost == null) timer.audioId else blockAudioId ?: blockLinks.filter { it.blockId == blockHost.placement.sourceBlockId && it.role == "AUDIO" }.minByOrNull { it.position }?.mediaId
+    val markerFlow = remember(selectedId) { audio.markers.observe(selectedId.orEmpty()) }
+    val markers by markerFlow.collectAsStateWithLifecycle(emptyList())
+    val recording: @Composable () -> Unit = {
+        TranscribeFreeRecord(timer, recorder, audio.controller, assets.find { it.id == selectedId }, markers.find { it.id == audio.selectedMarkerId }, blockHost) { reviewingTake = it }
+    }
+
     var recordingReference by rememberSaveable { mutableStateOf(false) }
-    val stopwatch: @Composable () -> Unit = { TranscribeStopwatch(timer, goals, recordingBusy) }
+    val stopwatch: @Composable () -> Unit = { if (blockHost == null) TranscribeStopwatch(timer, goals, recordingBusy) else TranscribeBlockClock(blockHost, recordingBusy, chords::leave) }
+    var confirmExit by rememberSaveable { mutableStateOf(false) }
     fun leave() {
         if (recordingBusy) return
         recorder.stopPlayback()
-        timer.leaveWorkspace()
-        onBack()
+        chords.leave {
+            if (blockHost == null) { timer.leaveWorkspace(); onBack() }
+            else { blockHost.practice.pause(); confirmExit = true }
+        }
     }
     var choosing by rememberSaveable { mutableStateOf(false) }
     val asset = assets.find { it.id == selectedId && it.category == "AUDIO" }
@@ -72,7 +81,7 @@ internal fun StandaloneTranscribeScreen(
                 onChangeAudio = { if (!recordingBusy) choosing = true }, stopwatch = stopwatch,
                 onRecordReference = { if (!recordingBusy) recordingReference = true },
                 workspaceControls = { TranscribeMetronome(click) }, recordingControls = recording,
-                hideReferenceWaveform = reviewingTake, workspaceBusy = recordingBusy)
+                hideReferenceWaveform = false, workspaceBusy = recordingBusy, chordVm = chords)
         }
     } else {
         BackHandler(onBack = ::leave)
@@ -91,13 +100,15 @@ internal fun StandaloneTranscribeScreen(
             TextButton(onClick = { recordingReference = true }, enabled = !recordingBusy) { Text("Record Reference") }
             stopwatch()
             TranscribeMetronome(click)
+            EmbeddedReferencePiano(audio.controller, 84.dp, compact = true)
             recording()
         }
     }
+    if (confirmExit && blockHost != null) AlertDialog(onDismissRequest = { confirmExit = false }, title = { Text("Leave practice?") }, text = { Text("Save this session for later?") }, confirmButton = { TextButton(onClick = { confirmExit = false; blockHost.practice.saveForLater(blockHost.bundle.session.id, blockHost.placement.id, blockHost.placement.note, preserveNote = true) }) { Text("Back to Main") } }, dismissButton = { TextButton(onClick = { confirmExit = false }) { Text("Continue") } })
     if (recordingReference) RecordReferenceDialog(null, null,
-        onClose = { recordingReference = false }, onKept = { timer.selectAudio(it); recordingReference = false })
+        onClose = { recordingReference = false }, onKept = { if (blockHost == null) timer.selectAudio(it) else { blockAudioId = it; blockHost.images.choose(blockHost.placement.sourceBlockId, MediaRole.AUDIO, it) }; recordingReference = false })
     if (choosing) LibraryMediaPicker(MediaRole.AUDIO, selectedId, onClose = { choosing = false },
-        allowAudioImport = true, onChoose = { timer.selectAudio(it); choosing = false })
+        allowAudioImport = true, onChoose = { if (blockHost == null) timer.selectAudio(it) else { blockAudioId = it; blockHost.images.choose(blockHost.placement.sourceBlockId, MediaRole.AUDIO, it) }; choosing = false })
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -105,10 +116,17 @@ internal fun StandaloneTranscribeScreen(
 private fun TranscribeStopwatch(timer: TranscribeViewModel, goals: List<GoalBundle>, recordingBusy: Boolean = false) {
     var chooseGoal by remember { mutableStateOf(false) }
     val goal = goals.find { it.goal.id == timer.goalId }?.goal
-    val seconds = timer.elapsedMs / 1000
+    val seconds = (if (timer.timingMode == "TIMED") (timer.configuredMs - timer.elapsedMs).coerceAtLeast(0) else timer.elapsedMs) / 1000
     val time = String.format(Locale.ROOT, "%02d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
     Column(Modifier.fillMaxWidth()) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!timer.hasActivity) Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            TimingModePicker(timer.timingMode, !timer.busy) { timer.configure(it, (timer.configuredMs / 60000).toInt()) }
+            if (timer.timingMode == "TIMED") {
+                var minutes by rememberSaveable { mutableStateOf("5") }
+                OutlinedTextField(minutes, { minutes = it; it.toIntOrNull()?.let { value -> timer.configure("TIMED", value) } }, label = { Text("Min") }, singleLine = true, modifier = Modifier.width(80.dp))
+            }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(time, style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.align(androidx.compose.ui.Alignment.CenterVertically))
             if (!timer.running && !timer.finishing) {
@@ -116,6 +134,7 @@ private fun TranscribeStopwatch(timer: TranscribeViewModel, goals: List<GoalBund
                     Text(if (timer.hasActivity) "Resume" else "Start")
                 }
             }
+            if (timer.running) TextButton(onClick = timer::pause) { Text("Pause") }
             if (timer.hasActivity) {
                 TextButton(onClick = timer::stop, enabled = !timer.busy && !recordingBusy) { Text("Stop & Save") }
             }

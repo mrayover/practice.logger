@@ -24,7 +24,7 @@ jobs:
       - name: Compile installable candidate first
         run: bash ./gradlew assembleDebug assembleRelease assembleDebugAndroidTest lintVitalRelease --console=plain
       - name: Scoped recording accounting and PDF checks
-        run: bash ./gradlew testDebugUnitTest --tests '*TranscribeRecordingTest' --tests '*TranscribeActivityTest' --tests '*PdfFocusPersistenceTest' --tests '*PracticeOverlayGeometryTest' --console=plain
+        run: bash ./gradlew testDebugUnitTest --tests '*TranscribeIntegrationTest' --console=plain
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -62,7 +62,7 @@ jobs:
             adb shell wm density 360
             adb install "$(find candidate -name app-debug.apk -print -quit)"
             adb install "$(find candidate -name app-debug-androidTest.apk -print -quit)"
-            timeout 240 adb shell am instrument -w -r -e class com.mrayover.practicelogger.TranscribeWorkspaceTest com.mrayover.practicelogger.app.test/androidx.test.runner.AndroidJUnitRunner | tee transcribe-device.txt
+            timeout 240 adb shell am instrument -w -r -e class com.mrayover.practicelogger.TranscribeIntegrationSmokeTest com.mrayover.practicelogger.app.test/androidx.test.runner.AndroidJUnitRunner | tee transcribe-device.txt
             grep -q 'OK (1 test)' transcribe-device.txt
       - name: Collect bounded diagnostics
         if: always()

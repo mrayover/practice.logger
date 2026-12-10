@@ -13,10 +13,10 @@ object BackupCodec {
     private fun array(rows: List<JSONObject>) = JSONArray().apply { rows.forEach { put(it) } }
     fun encode(data: BackupData): ByteArray {
         validate(data)
-        val root = obj("format" to "practice.logger.backup", "version" to 7,
-            "blocks" to array(data.blocks.map { b -> obj("id" to b.id, "name" to b.name, "action" to b.action, "durationMinutes" to b.durationMinutes, "tempo" to b.tempo, "notes" to b.notes, "archived" to b.archived, "createdAt" to b.createdAt, "updatedAt" to b.updatedAt) }),
+        val root = obj("format" to "practice.logger.backup", "version" to 8,
+            "blocks" to array(data.blocks.map { b -> obj("id" to b.id, "name" to b.name, "action" to b.action, "durationMinutes" to b.durationMinutes, "tempo" to b.tempo, "notes" to b.notes, "archived" to b.archived, "createdAt" to b.createdAt, "updatedAt" to b.updatedAt, "blockType" to b.blockType, "timingMode" to b.timingMode) }),
             "sessions" to array(data.sessions.map { s -> obj("id" to s.id, "startedAt" to s.startedAt, "endedAt" to s.endedAt, "status" to s.status, "currentIndex" to s.currentIndex, "note" to s.note) }),
-            "placements" to array(data.placements.map { p -> obj("id" to p.id, "sessionId" to p.sessionId, "sourceBlockId" to p.sourceBlockId, "name" to p.name, "action" to p.action, "tempo" to p.tempo, "referenceNotes" to p.referenceNotes, "position" to p.position, "configuredMs" to p.configuredMs, "activeMs" to p.activeMs, "outcome" to p.outcome, "overtimeAccepted" to p.overtimeAccepted, "note" to p.note, "lastUsedBpm" to p.lastUsedBpm) }),
+            "placements" to array(data.placements.map { p -> obj("id" to p.id, "sessionId" to p.sessionId, "sourceBlockId" to p.sourceBlockId, "name" to p.name, "action" to p.action, "tempo" to p.tempo, "referenceNotes" to p.referenceNotes, "position" to p.position, "configuredMs" to p.configuredMs, "activeMs" to p.activeMs, "outcome" to p.outcome, "overtimeAccepted" to p.overtimeAccepted, "note" to p.note, "lastUsedBpm" to p.lastUsedBpm, "blockType" to p.blockType, "timingMode" to p.timingMode) }),
             "routines" to array(data.routines.map { r -> obj("id" to r.id, "name" to r.name, "createdAt" to r.createdAt, "updatedAt" to r.updatedAt) }),
             "routinePlacements" to array(data.routinePlacements.map { p -> obj("id" to p.id, "routineId" to p.routineId, "sourceBlockId" to p.sourceBlockId, "position" to p.position, "configuredMs" to p.configuredMs) }),
             "goals" to array(data.goals.map { g -> obj("id" to g.id, "title" to g.title, "description" to g.description, "progress" to g.progress, "notes" to g.notes, "completed" to g.completed, "priority" to g.priority, "createdAt" to g.createdAt, "updatedAt" to g.updatedAt) }),
@@ -59,11 +59,11 @@ object BackupCodec {
     }
 
     internal fun decodeObject(root: JSONObject): BackupData {
-        require(root.text("format") == "practice.logger.backup" && root.int("version") in 1..7) { "Unsupported backup format/version." }
+        require(root.text("format") == "practice.logger.backup" && root.int("version") in 1..8) { "Unsupported backup format/version." }
         return BackupData(
-            root.rows("blocks").map { b -> Block(b.text("id"), b.text("name"), b.text("action"), b.int("durationMinutes"), b.nullInt("tempo"), b.text("notes"), b.bool("archived"), b.number("createdAt"), b.number("updatedAt")) },
+            root.rows("blocks").map { b -> Block(b.text("id"), b.text("name"), b.text("action"), b.int("durationMinutes"), b.nullInt("tempo"), b.text("notes"), b.bool("archived"), b.number("createdAt"), b.number("updatedAt"), blockType = if (root.int("version") >= 8) b.text("blockType") else "PRACTICE", timingMode = if (root.int("version") >= 8) b.text("timingMode") else "TIMED") },
             root.rows("sessions").map { s -> PracticeSession(s.text("id"), s.number("startedAt"), s.nullLong("endedAt"), s.text("status"), s.int("currentIndex"), s.text("note")) },
-            root.rows("placements").map { p -> Placement(p.text("id"), p.text("sessionId"), p.text("sourceBlockId"), p.text("name"), p.text("action"), p.nullInt("tempo"), p.text("referenceNotes"), p.int("position"), p.number("configuredMs"), p.number("activeMs"), p.text("outcome"), p.bool("overtimeAccepted"), p.text("note"), if (root.int("version") >= 3) p.nullInt("lastUsedBpm") else null) },
+            root.rows("placements").map { p -> Placement(p.text("id"), p.text("sessionId"), p.text("sourceBlockId"), p.text("name"), p.text("action"), p.nullInt("tempo"), p.text("referenceNotes"), p.int("position"), p.number("configuredMs"), p.number("activeMs"), p.text("outcome"), p.bool("overtimeAccepted"), p.text("note"), if (root.int("version") >= 3) p.nullInt("lastUsedBpm") else null, blockType = if (root.int("version") >= 8) p.text("blockType") else "PRACTICE", timingMode = if (root.int("version") >= 8) p.text("timingMode") else "TIMED") },
             if (root.int("version") >= 4) root.rows("routines").map { r -> SavedRoutine(r.text("id"), r.text("name"), r.number("createdAt"), r.number("updatedAt")) } else emptyList(),
             if (root.int("version") >= 4) root.rows("routinePlacements").map { p -> RoutinePlacement(p.text("id"), p.text("routineId"), p.text("sourceBlockId"), p.int("position"), p.number("configuredMs")) } else emptyList(),
             if (root.int("version") >= 5) root.rows("goals").map { g -> Goal(g.text("id"), g.text("title"), g.text("description"), g.int("progress"), g.text("notes"), g.bool("completed"), g.int("priority"), g.number("createdAt"), g.number("updatedAt")) } else emptyList(),
@@ -79,6 +79,8 @@ object BackupCodec {
     fun validate(data: BackupData) {
         fun ids(values: List<String>) { require(values.size <= 20_000 && values.all { it.isNotBlank() } && values.toSet().size == values.size) { "Missing or duplicate IDs." } }
         ids(data.logs.map { it.date }); data.logs.forEach { logDate(it.date) }
+        require(data.blocks.all { it.blockType in listOf("PRACTICE", "TRANSCRIBE") && it.timingMode in listOf("TIMED", "FREE") })
+        require(data.placements.all { it.blockType in listOf("PRACTICE", "TRANSCRIBE") && it.timingMode in listOf("TIMED", "FREE") })
         ids(data.blocks.map { it.id }); ids(data.sessions.map { it.id }); ids(data.placements.map { it.id })
         ids(data.routines.map { it.id }); ids(data.routinePlacements.map { it.id })
         ids(data.goals.map { it.id }); ids(data.sessionGoals.map { it.sessionId })
@@ -115,7 +117,7 @@ object BackupCodec {
             require(p.configuredMs > 0 && p.activeMs >= 0 && (p.tempo == null || p.tempo > 0))
             require(p.lastUsedBpm == null || p.lastUsedBpm in 30..300)
             require(p.outcome in setOf("PENDING", "COMPLETED", "SKIPPED"))
-            require(if (p.overtimeAccepted) p.activeMs >= p.configuredMs else p.activeMs <= p.configuredMs)
+            require(p.timingMode == "FREE" || if (p.overtimeAccepted) p.activeMs >= p.configuredMs else p.activeMs <= p.configuredMs)
         }
         ids(data.practiceNotes.map { it.id })
         val placementIds = data.placements.associateBy { it.id }

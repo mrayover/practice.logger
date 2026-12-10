@@ -149,7 +149,7 @@ class PracticeViewModel(application: Application, private val savedState: SavedS
         }
         val updated = repository.checkpoint(id, delta, placementId)
         anchor = until
-        if (!updated.overtimeAccepted && updated.activeMs >= updated.configuredMs) {
+        if (updated.timingMode != "FREE" && !updated.overtimeAccepted && updated.activeMs >= updated.configuredMs) {
             val alert = running && foreground && completionArmedFor == updated.id
             completionArmedFor = null
             running = false; anchor = null
@@ -210,7 +210,7 @@ class PracticeViewModel(application: Application, private val savedState: SavedS
                 timingSessionId = sessionId
                 timingPlacementId = placementId
                 anchor = SystemClock.elapsedRealtime()
-            } else if (current.overtimeAccepted || current.activeMs < current.configuredMs) {
+            } else if (current.timingMode == "FREE" || current.overtimeAccepted || current.activeMs < current.configuredMs) {
                 startClock(current, overtime = false, generation = generation)
                 if (!running) return@operation
             }
@@ -239,7 +239,7 @@ class PracticeViewModel(application: Application, private val savedState: SavedS
         try {
             if (preparing) flush(SystemClock.elapsedRealtime())
             if (overtime) repository.continueOvertime(current.sessionId)
-            else check(current.overtimeAccepted || current.activeMs < current.configuredMs)
+            else check(current.timingMode == "FREE" || current.overtimeAccepted || current.activeMs < current.configuredMs)
             if (!foreground || generation != pauseGeneration) return
             preparing = false
             completionArmedFor = current.id.takeIf { !overtime && !current.overtimeAccepted && current.activeMs < current.configuredMs }

@@ -55,5 +55,7 @@ class MasterAudioMarkerRepository(private val db: BlockDatabase) {
             marker
         }
     }
-    suspend fun delete(mediaId: String, id: String) = db.markers().remove(id, mediaId)
+    suspend fun delete(mediaId: String, id: String) = db.withTransaction {
+        db.chordDocuments().removeSection(mediaId, id); db.markers().remove(id, mediaId)
+    }
 }

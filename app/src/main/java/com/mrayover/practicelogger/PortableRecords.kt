@@ -109,7 +109,7 @@ private const val COMPLETION_TABLE = "block_completions"
 private const val BLOCK_REFLECTION_TABLE = "block_reflections"
 private const val SESSION_REFLECTION_TABLE = "session_reflections"
 private const val SPEND_TABLE = "earned_block_spends"
-internal const val PORTABLE_VERSION = 17
+internal const val PORTABLE_VERSION = 18
 private val portableTablesV2 = portableTablesV1 + PortableTable(OVERLAY_TABLE,
     "id blockId reference page:i type left:f top:f right:f bottom:f appearance:i drawOrder:i")
 private val portableTablesV3 = portableTablesV2 + listOf(
@@ -168,7 +168,16 @@ private val portableTablesV15 = portableTablesV14.map { table ->
 private val portableTablesV16 = portableTablesV15 + PortableTable("library_visual_overlays",
     "id mediaId page:i type left:f top:f right:f bottom:f appearance:i drawOrder:i")
 
-internal val portableTables = portableTablesV16 + PortableTable("transcribe_recordings", "takeId activityId")
+private val portableTablesV17 = portableTablesV16 + PortableTable("transcribe_recordings", "takeId activityId")
+internal val portableTables = portableTablesV17.map { table -> when (table.name) {
+    "blocks" -> PortableTable("blocks", "id name action durationMinutes:i tempo:i? notes archived:b createdAt:l updatedAt:l categoryId:s? sourceId:s? sourceLocation blockType timingMode", "blocks")
+    "placements" -> PortableTable("placements", "$PLACEMENT_FIELDS prepMs:l blockType timingMode", "placements")
+    "transcribe_activities" -> PortableTable("transcribe_activities", "id startedAt:l completedAt:l? activeMs:l goalId:s? audioId:s? timingMode configuredMs:l")
+    else -> table
+} } + listOf(
+    PortableTable("chord_documents", "id mediaId sectionKey numerator:i denominator:i items notes"),
+    PortableTable("transcribe_take_context", "takeId snapshot")
+)
 
 internal fun portableTargetEmpty(sql: SupportSQLiteDatabase): Boolean = portableTables.all { table ->
     sql.query("SELECT 1 FROM ${table.name} LIMIT 1").use { !it.moveToFirst() }
@@ -191,6 +200,7 @@ internal class PortableRecords(val payload: JSONObject, private val version: Int
         14 -> portableTablesV14
         15 -> portableTablesV15
         16 -> portableTablesV16
+        17 -> portableTablesV17
         PORTABLE_VERSION -> portableTables
         else -> error("Unsupported portable backup version.")
     }
@@ -207,7 +217,7 @@ internal class PortableRecords(val payload: JSONObject, private val version: Int
         when (table) {
             OVERLAY_TABLE, PRIMARY_TABLE, SNAPSHOT_TABLE, WEEK_TABLE,
             COMPLETION_TABLE, BLOCK_REFLECTION_TABLE, SESSION_REFLECTION_TABLE, INSPIRATION_STORE,
-            "learning_observations", "guidance_events", "weekly_practice_targets", "playground_layouts", SPEND_TABLE, "library_visual_overlays", "transcribe_recordings" -> rows[table].orEmpty()
+            "learning_observations", "guidance_events", "weekly_practice_targets", "playground_layouts", SPEND_TABLE, "library_visual_overlays", "transcribe_recordings", "chord_documents", "transcribe_take_context" -> rows[table].orEmpty()
             else -> rows.getValue(table)
         }
     private val learningOrder: List<String>
@@ -249,7 +259,7 @@ internal class PortableRecords(val payload: JSONObject, private val version: Int
             .put("blockId", row.getString("mediaId")).put("reference", "library:" + row.getString("mediaId")) }
         maxOverlayPageByReference = allOverlays.groupingBy { it.getString("reference") }
             .fold(-1) { previous, row -> maxOf(previous, row.getInt("page")) }
-        val legacy = JSONObject().put("format", "practice.logger.backup").put("version", 7)
+        val legacy = JSONObject().put("format", "practice.logger.backup").put("version", if (version >= 18) 8 else 7)
         formatTables.forEach { table -> table.legacyKey?.let { legacy.put(it, JSONArray(this[table.name])) } }
         val core = BackupCodec.decodeObject(legacy)
         if (version >= 5) {
@@ -458,6 +468,30 @@ internal class PortableRecords(val payload: JSONObject, private val version: Int
             require(link.getString("activityId") in activities) { "Missing Transcribe activity." }
             val take = requireNotNull(takesById[link.getString("takeId")]) { "Missing Transcribe recording." }
             require(take.isNull("blockId") && take.getString("mode") == "FREE") { "Invalid Transcribe recording ownership." }
+        }
+        if (version >= 18) {
+            for (row in this["blocks"] + this["placements"]) {
+                require(row.getString("blockType") in listOf("PRACTICE", "TRANSCRIBE"))
+                require(row.getString("timingMode") in listOf("TIMED", "FREE"))
+            }
+            for (row in this["transcribe_activities"]) {
+                require(row.getString("timingMode") in listOf("TIMED", "FREE") && row.getLong("configuredMs") > 0)
+            }
+        }
+        val documentIds = hashSetOf<String>(); val documentKeys = hashSetOf<Pair<String, String>>()
+        val sectionMarkers = this["media_markers"].associateBy { it.getString("id") }
+        for (row in this["chord_documents"]) {
+            require(documentIds.add(row.getString("id")) && row.getString("id").isNotBlank())
+            val mediaId = row.getString("mediaId"); val sectionKey = row.getString("sectionKey")
+            require(assets[mediaId]?.getString("category") == "AUDIO" && documentKeys.add(mediaId to sectionKey))
+            require(sectionKey.isEmpty() || sectionMarkers[sectionKey]?.let { it.getString("mediaId") == mediaId && it.getString("type") == "SECTION" } == true)
+            require(row.getInt("numerator") in 1..99 && row.getInt("denominator") in 1..128 && row.getString("notes").length <= 32000)
+            decodeChordItems(row.getString("items"))
+        }
+        val contextIds = hashSetOf<String>()
+        for (row in this["transcribe_take_context"]) {
+            val id = row.getString("takeId"); require(id in takesById && contextIds.add(id))
+            validateTranscribeContext(row.getString("snapshot"))
         }
         var unfinished = 0
         for (row in this["transcribe_activities"]) {
