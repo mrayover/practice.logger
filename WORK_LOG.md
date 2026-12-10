@@ -1941,3 +1941,8 @@ Source f14b23c compile exposed a Library callback signature error; 5a8978ac corr
 
 
 PDF candidate follow-up: source08ce debug/release/test-APK assembly and vital release lint passed in48463262754. The native job stalled in post-emulator diagnostics. Added an isolated same-artifact native workflow with bounded capture/log collection; no production changes or repeated host checks. Original release-assembly claim for5a8978ac was premature and has been corrected. Local tools remain unavailable because injected Unix roots are invalid on Windows; there is no verified in-session UI repair, and the owner need not change Git or project permissions. No signed181 delivery claimed.
+
+
+## 2026-12-09 - Finish PDF Focus signed candidate delivery
+
+Reviewed required records and mandatory efficiency procedure. Verified PowerShell and Windows project read/write access, then reused the existing source 08ce CI release artifact instead of rebuilding. Confirmed all 236 local application/schema files match the published application source. Signed build 181 with the permanent key; verified package/version, pinned certificate, v2/v3/v4 signatures, APK payload and ZIP round trip. Preserved 831 earlier APK/ZIP files. Shell download DNS failed; Chrome provided the artifact. Five earlier focused host checks and final release/debug/Android-test assembly and vital lint passed. Native retry 48465106778 failed before app launch due to a missing debug APK path; no native or phone acceptance claimed. Local Git metadata remains d4c51aa; operational delivery records published separately. No new implementation or broad regression. [Current delivery and next phone task](CURRENT_STATE.md).
