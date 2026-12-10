@@ -1,5 +1,6 @@
 package com.mrayover.practicelogger
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -33,9 +34,15 @@ import java.util.UUID
 
 internal class OverlayWorkspace(
     val reference: BlockVisualReference,
-    private val vm: ImageReferenceViewModel,
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    private val edit: suspend (OverlayEdit, Int, Boolean) -> OverlayEdit,
+    private val targets: (suspend () -> List<Block>)? = null,
+    private val copy: (suspend (String) -> Int)? = null
 ) {
+    constructor(reference: BlockVisualReference, vm: ImageReferenceViewModel, scope: CoroutineScope) :
+        this(reference, vm.overlayScope, { change, pages, append -> vm.overlays.edit(change, pages, append) },
+            { vm.overlayCopyTargets(reference) }, { vm.copyOverlays(reference, it) })
+    val canCopy get() = targets != null
     var visible by mutableStateOf(true)
     var editing by mutableStateOf(false)
     var tool by mutableStateOf<OverlayTool?>(null)
@@ -85,7 +92,7 @@ internal class OverlayWorkspace(
     fun save(before: PracticeOverlay?, after: PracticeOverlay?, pages: Int) {
         if (before == after) return
         perform {
-            val change = vm.overlays.edit(OverlayEdit(before, after), pages, appendOnPage = before == null)
+            val change = edit(OverlayEdit(before, after), pages, before == null)
             lastEdit = change
             select(change.after?.id)
         }
@@ -94,18 +101,18 @@ internal class OverlayWorkspace(
     fun undo(pages: Int) {
         val change = lastEdit ?: return
         perform {
-            val restored = vm.overlays.edit(change.inverse(), pages)
+            val restored = edit(change.inverse(), pages, false)
             lastEdit = null
             select(restored.after?.id)
         }
     }
 
-    fun chooseCopyTarget() = perform { copyTargets = vm.overlayCopyTargets(reference) }
+    fun chooseCopyTarget() = perform { copyTargets = targets?.invoke() }
     fun closeCopy() { copyTargets = null }
     fun copyTo(block: String) {
         closeCopy()
         perform {
-            val copied = vm.copyOverlays(reference, block)
+            val copied = checkNotNull(copy).invoke(block)
             message = "Copied $copied markings."
         }
     }
@@ -129,7 +136,7 @@ private fun OverlayTool.label() = name.lowercase().replaceFirstChar { it.upperca
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun OverlayToolbar(workspace: OverlayWorkspace, shapes: List<PracticeOverlay>,
-    pageShapes: List<PracticeOverlay>, pages: Int, active: Boolean) {
+    pageShapes: List<PracticeOverlay>, pages: Int, active: Boolean, compact: Boolean = false) {
     var menu by remember { mutableStateOf(false) }
     val selection = pageShapes.find { it.id == workspace.selected }
     val canPeek = active && workspace.visible && pageShapes.any { it.type == OverlayTool.COVER.name }
@@ -170,14 +177,14 @@ private fun OverlayTool.label() = name.lowercase().replaceFirstChar { it.upperca
                         }
                         Item("Delete marking") { workspace.save(selection, null, pages) }
                     }
-                } else Item("Edit markings") { workspace.visible = true; workspace.editing = true }
+                } else Item("Edit markings") { workspace.visible = true; workspace.editing = true; menu = true }
                 if (workspace.lastEdit != null) Item("Undo last edit") { workspace.undo(pages) }
                 if (shapes.isNotEmpty()) {
                     Item(if (workspace.visible) "Hide markings" else "Show markings") {
                         workspace.visible = !workspace.visible
                         if (!workspace.visible) workspace.endEdit()
                     }
-                    Item("Copy overlays to Block") { workspace.chooseCopyTarget() }
+                    if (workspace.canCopy) Item("Copy overlays to Block") { workspace.chooseCopyTarget() }
                 }
                 if (workspace.editing && pageShapes.isNotEmpty()) {
                     HorizontalDivider()
@@ -188,7 +195,15 @@ private fun OverlayTool.label() = name.lowercase().replaceFirstChar { it.upperca
                 }
             }
         }
-        if (workspace.editing) TextButton(onClick = workspace::endEdit) { Text("Done") }
+        if (workspace.editing) {
+            // Tools are immediately available; the menu retains selection/color/copy actions.
+            Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState())) {
+                for (tool in OverlayTool.entries) FilterChip(selected = workspace.tool == tool,
+                    onClick = { workspace.startTool(tool) }, enabled = active && !workspace.busy,
+                    label = { Text(tool.label()) }, modifier = Modifier.testTag("overlay-tool-" + tool.name))
+            }
+        }
+        if (workspace.editing) TextButton(onClick = workspace::endEdit, enabled = !workspace.busy) { Text("Done") }
         if (canPeek) PeekButton(workspace)
     }
     workspace.message?.let {

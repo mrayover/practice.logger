@@ -30,7 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.*
 import kotlin.coroutines.coroutineContext
 
-@Composable fun PracticeImageReference(blockId: String, placementId: String, vm: ImageReferenceViewModel, edgeToEdge: Boolean = false, viewerMaxHeight: androidx.compose.ui.unit.Dp = 640.dp, embeddedExpanded: Boolean = false, fitAvailableHeight: Boolean = false, active: Boolean = true) {
+@Composable fun PracticeImageReference(blockId: String, placementId: String, vm: ImageReferenceViewModel, edgeToEdge: Boolean = false, viewerMaxHeight: androidx.compose.ui.unit.Dp = 640.dp, embeddedExpanded: Boolean = false, fitAvailableHeight: Boolean = false, active: Boolean = true, focusControls: (@Composable () -> Unit)? = null) {
     val all by vm.visuals.collectAsStateWithLifecycle()
     val assets by vm.assets.collectAsStateWithLifecycle()
     key(placementId, blockId) {
@@ -47,13 +47,13 @@ import kotlin.coroutines.coroutineContext
                     ?: "Unavailable visual")
             }, current.identity, active, Modifier.padding(horizontal = if (edgeToEdge) 16.dp else 0.dp)) { selected = it }
             holder.SaveableStateProvider(current.identity) {
-                CollapsibleImageReference(current, vm, edgeToEdge, viewerMaxHeight, embeddedExpanded, fitAvailableHeight, active)
+                CollapsibleImageReference(current, vm, edgeToEdge, viewerMaxHeight, embeddedExpanded, fitAvailableHeight, active, focusControls)
             }
         }
     }
 }
 
-@Composable internal fun CollapsibleImageReference(image: BlockVisualReference, vm: ImageReferenceViewModel, edgeToEdge: Boolean = false, viewerMaxHeight: androidx.compose.ui.unit.Dp = 640.dp, embeddedExpanded: Boolean = false, fitAvailableHeight: Boolean = false, active: Boolean = true) {
+@Composable internal fun CollapsibleImageReference(image: BlockVisualReference, vm: ImageReferenceViewModel, edgeToEdge: Boolean = false, viewerMaxHeight: androidx.compose.ui.unit.Dp = 640.dp, embeddedExpanded: Boolean = false, fitAvailableHeight: Boolean = false, active: Boolean = true, focusControls: (@Composable () -> Unit)? = null) {
     val inset = if (edgeToEdge) 16.dp else 0.dp
     // These states never enter/leave the sheet or touch any practice/audio model.
     var expanded by rememberSaveable(image.identity) { mutableStateOf(false) }
@@ -64,9 +64,13 @@ import kotlin.coroutines.coroutineContext
     val workspace = remember(image.blockId, image.identity) { OverlayWorkspace(image, vm, scope) }
     val shapes by remember(image.blockId, image.identity) { vm.overlays.observe(image) }
         .collectAsStateWithLifecycle(emptyList())
+    if (image.mimeType == "application/pdf" && (embeddedExpanded || expanded)) {
+        PdfReferenceSurface(image.identity, workspace, shapes, { vm.loadPage(image, it) },
+            viewerMaxHeight, fitAvailableHeight, active, focusControls)
+    }
     if (!embeddedExpanded) OutlinedButton(onClick = { expanded = !expanded },
         modifier = Modifier.fillMaxWidth().padding(horizontal = inset).heightIn(min = 48.dp).testTag("reference-toggle")) { Text(if (expanded) "Hide reference" else "Show reference") }
-    if (embeddedExpanded || expanded) key(image.identity, page, retry) {
+    if (image.mimeType != "application/pdf" && (embeddedExpanded || expanded)) key(image.identity, page, retry) {
         var result by remember { mutableStateOf<ReferencePage?>(null) }
         var failure by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) {
@@ -118,8 +122,8 @@ import kotlin.coroutines.coroutineContext
 }
 
 @Composable internal fun ZoomableReference(bitmap: android.graphics.Bitmap, inset: androidx.compose.ui.unit.Dp, pdf: Boolean = false, maxHeight: androidx.compose.ui.unit.Dp = 640.dp, fitAvailableHeight: Boolean = false, resetKey: Int = 0, minimumHeight: androidx.compose.ui.unit.Dp = 1.dp, overlayEditing: Boolean = false, overlay: (@Composable BoxScope.(ReferencePageTransform) -> Unit)? = null) {
-    var scale by rememberSaveable(bitmap) { mutableFloatStateOf(1f) }
-    var offset by rememberSaveable(bitmap, stateSaver = androidx.compose.runtime.saveable.Saver<Offset, List<Float>>(
+    var scale by rememberSaveable { mutableFloatStateOf(1f) }
+    var offset by rememberSaveable(stateSaver = androidx.compose.runtime.saveable.Saver<Offset, List<Float>>(
         save = { listOf(it.x, it.y) }, restore = { Offset(it[0], it[1]) })) { mutableStateOf(Offset.Zero) }
     var lastReset by rememberSaveable { mutableIntStateOf(resetKey) }
     LaunchedEffect(resetKey) { if (lastReset != resetKey) { scale = 1f; offset = Offset.Zero; lastReset = resetKey } }
@@ -130,6 +134,7 @@ import kotlin.coroutines.coroutineContext
         val y = ((fit.height - size.height) / 2).coerceAtLeast(0f)
         return Offset(value.x.coerceIn(-x, x), value.y.coerceIn(-y, y))
     }
+    LaunchedEffect(size) { if (size != IntSize.Zero) offset = bounded(offset, scale) }
     val transform = rememberTransformableState { zoom, pan, _ ->
         val next = (scale * zoom).coerceIn(1f, 6f)
         offset = if (next == 1f) Offset.Zero else bounded(offset * (next / scale) + pan, next)
@@ -144,7 +149,7 @@ import kotlin.coroutines.coroutineContext
         // PDF controls can exceed a large-text workspace. Keep a usable image inside
         // the existing scroll panel instead of collapsing the bitmap to one pixel.
         val cap = if (fitAvailableHeight) (maxHeight - guideHeight - 4.dp).coerceAtLeast(minimumHeight) else maxHeight
-        val viewerHeight = (maxWidth * (bitmap.height.toFloat() / bitmap.width)).coerceIn(minOf(180.dp, cap), cap)
+        val viewerHeight = if (fitAvailableHeight) cap else (maxWidth * (bitmap.height.toFloat() / bitmap.width)).coerceIn(minOf(180.dp, cap), cap)
         Box(Modifier.fillMaxWidth().height(viewerHeight).clipToBounds().background(MaterialTheme.colorScheme.surfaceVariant)
             .onSizeChanged { size = it }.testTag("reference-viewer")
             .semantics {

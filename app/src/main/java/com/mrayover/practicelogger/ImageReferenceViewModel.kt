@@ -13,6 +13,8 @@ import java.io.File
 class ImageReferenceViewModel(app: Application) : AndroidViewModel(app) {
     private val db = BlockDatabase.appInstance(app)
     internal val overlays = PracticeOverlayRepository(db)
+    internal val libraryOverlays = LibraryVisualOverlayRepository(db)
+    internal val overlayScope get() = viewModelScope
     val photoCapture = ReferencePhotoCapture(app)
     val repository = ImageReferenceRepository(db, File(app.filesDir, "block-images"))
     val images = repository.images.catch { message = "Could not read references. Reopen the app to retry."; emit(emptyList()) }

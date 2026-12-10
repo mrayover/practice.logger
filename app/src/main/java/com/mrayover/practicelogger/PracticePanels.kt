@@ -52,7 +52,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
     }
 }
 
-@Composable fun FocusedWorkspace(current: Placement, images: ImageReferenceViewModel, modifier: Modifier = Modifier, suppressed: Boolean = false, sideBySideHeaders: Boolean = false, onReveal: () -> Unit = {}) {
+@Composable fun FocusedWorkspace(current: Placement, images: ImageReferenceViewModel, modifier: Modifier = Modifier, suppressed: Boolean = false, sideBySideHeaders: Boolean = false, onReveal: () -> Unit = {}, focusControls: (@Composable () -> Unit)? = null) {
     val attachments by images.visuals.collectAsStateWithLifecycle()
     val attached = attachments.any { it.blockId == current.sourceBlockId }
     // Description is the default; outside transport panels one workspace always stays open.
@@ -94,7 +94,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
                 val available = maxHeight.coerceAtLeast(1.dp)
                 PracticeScrollPanel(Modifier.fillMaxSize(), tag = "practice-reference-panel", reserveScrollbarSpace = false) {
                     PracticeImageReference(current.sourceBlockId, current.id, images, viewerMaxHeight = available,
-                        embeddedExpanded = true, fitAvailableHeight = true, active = !suppressed && expanded == "reference")
+                        embeddedExpanded = true, fitAvailableHeight = true, active = !suppressed && expanded == "reference", focusControls = focusControls)
                     if (current.referenceNotes.isNotBlank()) Text(current.referenceNotes, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodyMedium)
                 }
             } else {

@@ -9,7 +9,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
 
-@Composable fun LibraryVisualPreview(asset: MediaAsset, repository: MediaLibraryRepository, close: () -> Unit) {
+@Composable fun LibraryVisualPreview(asset: MediaAsset, repository: MediaLibraryRepository, close: () -> Unit, images: ImageReferenceViewModel = androidx.lifecycle.viewmodel.compose.viewModel()) {
+    if (asset.category == "PDF") {
+        val reference = remember(asset.id) { BlockVisualReference(asset.id, "library:" + asset.id, asset.mimeType, mediaId = asset.id) }
+        val workspace = remember(asset.id, images) { OverlayWorkspace(reference, images.overlayScope,
+            { change, pages, append -> images.libraryOverlays.edit(change, pages, append) }) }
+        val shapes by remember(asset.id) { images.libraryOverlays.observe(asset.id) }
+            .collectAsState(initial = emptyList())
+        BackHandler(onBack = close)
+        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+            TextButton(onClick = close) { Text("Back to Library") }
+            BoxWithConstraints(Modifier.weight(1f)) {
+                PdfReferenceSurface(asset.id, workspace, shapes, { repository.visualPage(asset.id, it) }, maxHeight, true, true)
+            }
+        }
+        return
+    }
     VisualDocumentPreview(asset.id, asset.title, asset.pageCount, "Back to Library",
         load = { repository.visualPage(asset.id, it) }, close = close)
 }

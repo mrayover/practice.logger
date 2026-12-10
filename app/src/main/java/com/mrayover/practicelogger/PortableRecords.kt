@@ -109,7 +109,7 @@ private const val COMPLETION_TABLE = "block_completions"
 private const val BLOCK_REFLECTION_TABLE = "block_reflections"
 private const val SESSION_REFLECTION_TABLE = "session_reflections"
 private const val SPEND_TABLE = "earned_block_spends"
-internal const val PORTABLE_VERSION = 15
+internal const val PORTABLE_VERSION = 16
 private val portableTablesV2 = portableTablesV1 + PortableTable(OVERLAY_TABLE,
     "id blockId reference page:i type left:f top:f right:f bottom:f appearance:i drawOrder:i")
 private val portableTablesV3 = portableTablesV2 + listOf(
@@ -159,11 +159,14 @@ private val portableTablesV14 = portableTablesV13.map { table ->
     PortableTable("study_source_media", "sourceId mediaId")
 )
 
-internal val portableTables = portableTablesV14.map { table ->
+private val portableTablesV15 = portableTablesV14.map { table ->
     if (table.name == COMPLETION_TABLE) PortableTable(COMPLETION_TABLE,
         "placementId sessionId sourceBlockId completedAt:l goalId:s? priority:i? colorArgb:i? goalTitle:s?")
     else table
 } + PortableTable(SPEND_TABLE, "placementId consumptionId spentAt:l")
+
+internal val portableTables = portableTablesV15 + PortableTable("library_visual_overlays",
+    "id mediaId page:i type left:f top:f right:f bottom:f appearance:i drawOrder:i")
 
 internal fun portableTargetEmpty(sql: SupportSQLiteDatabase): Boolean = portableTables.all { table ->
     sql.query("SELECT 1 FROM ${table.name} LIMIT 1").use { !it.moveToFirst() }
@@ -184,6 +187,7 @@ internal class PortableRecords(val payload: JSONObject, private val version: Int
         12 -> portableTablesV12
         13 -> portableTablesV13
         14 -> portableTablesV14
+        15 -> portableTablesV15
         PORTABLE_VERSION -> portableTables
         else -> error("Unsupported portable backup version.")
     }
@@ -191,7 +195,7 @@ internal class PortableRecords(val payload: JSONObject, private val version: Int
     val preferences: JSONObject = payload.getJSONObject("preferences")
     private val rows = formatTables.associate { table ->
         val values = tables.getJSONArray(table.name)
-        val limit = if (table.name == OVERLAY_TABLE) OVERLAYS_TOTAL else ZIP_RECORD_LIMIT
+        val limit = if (table.name == OVERLAY_TABLE || table.name == "library_visual_overlays") OVERLAYS_TOTAL else ZIP_RECORD_LIMIT
         require(values.length() <= limit) { "Too many ${table.name} records." }
         table.name to List(values.length()) { table.row(values.getJSONArray(it)) }
     }
@@ -200,7 +204,7 @@ internal class PortableRecords(val payload: JSONObject, private val version: Int
         when (table) {
             OVERLAY_TABLE, PRIMARY_TABLE, SNAPSHOT_TABLE, WEEK_TABLE,
             COMPLETION_TABLE, BLOCK_REFLECTION_TABLE, SESSION_REFLECTION_TABLE, INSPIRATION_STORE,
-            "learning_observations", "guidance_events", "weekly_practice_targets", "playground_layouts", SPEND_TABLE -> rows[table].orEmpty()
+            "learning_observations", "guidance_events", "weekly_practice_targets", "playground_layouts", SPEND_TABLE, "library_visual_overlays" -> rows[table].orEmpty()
             else -> rows.getValue(table)
         }
     private val learningOrder: List<String>
@@ -237,7 +241,10 @@ internal class PortableRecords(val payload: JSONObject, private val version: Int
         }
         require(overlays.groupingBy { Triple(it.getString("blockId"), it.getString("reference"), it.getInt("page")) }.eachCount()
             .values.all { it <= OVERLAYS_PER_PAGE }) { "A page has too many saved markings." }
-        maxOverlayPageByReference = overlays.groupingBy { it.getString("reference") }
+        val libraryOverlays = this["library_visual_overlays"]
+        val allOverlays = overlays + libraryOverlays.map { row -> JSONObject(row.toString())
+            .put("blockId", row.getString("mediaId")).put("reference", "library:" + row.getString("mediaId")) }
+        maxOverlayPageByReference = allOverlays.groupingBy { it.getString("reference") }
             .fold(-1) { previous, row -> maxOf(previous, row.getInt("page")) }
         val legacy = JSONObject().put("format", "practice.logger.backup").put("version", 7)
         formatTables.forEach { table -> table.legacyKey?.let { legacy.put(it, JSONArray(this[table.name])) } }
@@ -376,6 +383,21 @@ internal class PortableRecords(val payload: JSONObject, private val version: Int
         }
         var total = core.placements.fold(0L) { sum, row -> Math.addExact(sum, row.activeMs) }
         val assets = this["media_assets"].associateBy { it.getString("id") }
+        val libraryShapes = this["library_visual_overlays"]
+        val libraryIds = hashSetOf<String>()
+        val orders = hashSetOf<Triple<String, Int, Int>>()
+        for (row in libraryShapes) {
+            val media = requireNotNull(assets[row.getString("mediaId")]) { "Missing Library marking original." }
+            require(media.getString("category") == "PDF")
+            val shape = PracticeOverlay(row.getString("id"), media.getString("id"), "library:" + media.getString("id"),
+                row.getInt("page"), row.getString("type"), row.getDouble("left").toFloat(), row.getDouble("top").toFloat(),
+                row.getDouble("right").toFloat(), row.getDouble("bottom").toFloat(), row.getInt("appearance"), row.getInt("drawOrder"))
+            require(validOverlayBounds(row.getDouble("left"), row.getDouble("top"), row.getDouble("right"), row.getDouble("bottom")))
+            validateOverlay(shape, media.getInt("pageCount"))
+            require(libraryIds.add(shape.id) && orders.add(Triple(shape.blockId, shape.page, shape.drawOrder)))
+        }
+        require(libraryShapes.groupingBy { it.getString("mediaId") }.eachCount().values.all { it <= OVERLAYS_PER_BLOCK })
+        require(libraryShapes.groupingBy { it.getString("mediaId") to it.getInt("page") }.eachCount().values.all { it <= OVERLAYS_PER_PAGE })
         if (version >= 14) {
             val categories = this["block_categories"].mapTo(hashSetOf()) { it.getString("id") }
             val sources = this["study_sources"].mapTo(hashSetOf()) { it.getString("id") }
