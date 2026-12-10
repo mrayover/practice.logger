@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   build:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[pdf-focus-check]') || contains(github.event.head_commit.message, '[pdf-focus-device]')
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[pdf-focus-check]') || contains(github.event.head_commit.message, '[pdf-focus-device]') || contains(github.event.head_commit.message, '[pdf-focus-test-only]')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -22,9 +22,13 @@ jobs:
           log-accepted-android-sdk-licenses: false
       - uses: gradle/actions/setup-gradle@v4
       - name: Focused persistence and geometry
-        if: ${{ !contains(github.event.head_commit.message, '[pdf-focus-device]') }}
+        if: ${{ !contains(github.event.head_commit.message, '[pdf-focus-device]') && !contains(github.event.head_commit.message, '[pdf-focus-test-only]') }}
         run: bash ./gradlew testDebugUnitTest --tests '*PdfFocusPersistenceTest' --tests '*PracticeOverlayGeometryTest' --console=plain
+      - name: Compile focused test APKs against unchanged application source
+        if: contains(github.event.head_commit.message, '[pdf-focus-test-only]')
+        run: bash ./gradlew assembleDebug assembleDebugAndroidTest --console=plain
       - name: Compile and package candidate
+        if: ${{ !contains(github.event.head_commit.message, '[pdf-focus-test-only]') }}
         run: bash ./gradlew assembleDebug assembleRelease assembleDebugAndroidTest lintVitalRelease --console=plain
       - uses: actions/upload-artifact@v4
         if: always()
@@ -63,13 +67,26 @@ jobs:
             adb shell wm density 360
             adb install app/build/outputs/apk/debug/app-debug.apk
             adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-            adb shell am instrument -w -r -e class com.mrayover.practicelogger.PdfFocusWorkflowTest com.mrayover.practicelogger.app.test/androidx.test.runner.AndroidJUnitRunner | tee app/build/pdf-focus-device.txt
+            timeout 180s adb shell am instrument -w -r -e class com.mrayover.practicelogger.PdfFocusWorkflowTest com.mrayover.practicelogger.app.test/androidx.test.runner.AndroidJUnitRunner | tee app/build/pdf-focus-device.txt
+            timeout 10s adb logcat -d > app/build/pdf-focus-logcat.txt || true
+            timeout 10s adb pull /sdcard/Android/data/com.mrayover.practicelogger.app/files/screenshots app/build/pdf-focus-screenshots || true
             grep -q 'OK (1 test)' app/build/pdf-focus-device.txt
       - name: Collect diagnostics
         if: always()
         run: |
-          adb logcat -d > app/build/pdf-focus-logcat.txt || true
-          adb pull /sdcard/Android/data/com.mrayover.practicelogger.app/files/screenshots app/build/pdf-focus-screenshots || true
+          timeout 5s adb logcat -d >> app/build/pdf-focus-logcat.txt || true
+          timeout 5s adb pull /sdcard/Android/data/com.mrayover.practicelogger.app/files/screenshots app/build/pdf-focus-screenshots || true
+      - name: Emit captured UI and failure diagnostics
+        if: always()
+        run: |
+          grep -A 40 'PDF_FOCUS_TREE' app/build/pdf-focus-logcat.txt || true
+          python3 - <<'PY'
+          import base64, pathlib
+          for p in sorted(pathlib.Path('app/build/pdf-focus-screenshots').glob('*.png')):
+              print('PDF_IMAGE_BEGIN ' + p.name)
+              print(base64.b64encode(p.read_bytes()).decode())
+              print('PDF_IMAGE_END')
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:

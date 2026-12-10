@@ -25,6 +25,7 @@ class PdfFocusWorkflowTest {
     private val practice get() = ViewModelProvider(compose.activity)[PracticeViewModel::class.java]
 
     @Test fun libraryAndPracticeKeepMarkingsViewAndSessionOwnership() {
+        try {
         val document = PdfDocument()
         val bytes = try {
             for (n in 1..2) {
@@ -37,8 +38,7 @@ class PdfFocusWorkflowTest {
         val asset = runBlocking { images.library.import("Focus score.pdf", "application/pdf") { bytes.inputStream() } }
         fun libraryShapes() = runBlocking { db.visualOverlays().read(asset.id) }
         clickText("Library")
-        compose.waitUntil(15_000) { compose.onAllNodesWithTag("media-open-${asset.id}").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("media-open-${asset.id}").performScrollTo().performClick()
+        openLibraryPdf(asset.id)
         focus()
         clickIcon("Next page")
         compose.onNodeWithText("2/2").assertIsDisplayed()
@@ -72,7 +72,7 @@ class PdfFocusWorkflowTest {
         clickText("Back to Library")
         compose.runOnIdle { compose.activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
         compose.waitUntil(15_000) { compose.activity.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT }
-        compose.onNodeWithTag("media-open-${asset.id}").performScrollTo().performClick()
+        openLibraryPdf(asset.id)
         focus()
         assertEquals(added.id, libraryShapes().single().id)
         clickIcon("Exit PDF Focus Mode")
@@ -123,13 +123,25 @@ class PdfFocusWorkflowTest {
         clickIcon("Exit PDF Focus Mode")
         assertTrue(runBlocking { db.sessions().find(session)!!.current!!.activeMs } >= placement.configuredMs)
         assertTrue(File(app.filesDir, "media-library/${asset.fileName}").readBytes().contentEquals(bytes))
+        } catch (failure: Throwable) {
+            screenshot("pdf-focus-failure")
+            compose.onRoot(useUnmergedTree = true).printToLog("PDF_FOCUS_TREE")
+            throw failure
+        }
     }
 
-    private fun focus() = clickIcon("Open PDF Focus Mode")
+    private fun openLibraryPdf(id: String) {
+        val media = ViewModelProvider(compose.activity)[MediaLibraryViewModel::class.java]
+        compose.waitUntil(15_000) { media.assets.value.any { it.id == id } }
+        shown(hasTestTag("media-library-list"))
+        compose.onNodeWithTag("media-library-list").performScrollToNode(hasTestTag("media-open-$id"))
+        compose.onNodeWithTag("media-open-$id").assertIsDisplayed().performClick()
+    }
+    private fun focus() { clickIcon("Open PDF Focus Mode"); shown(hasTestTag("reference-viewer")) }
     private fun shown(matcher: SemanticsMatcher) = compose.waitUntil(15_000) {
         compose.onAllNodes(matcher).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
     }
-    private fun clickIcon(label: String) { shown(hasContentDescription(label)); compose.onNodeWithContentDescription(label).performClick() }
+    private fun clickIcon(label: String) { shown(hasContentDescription(label) and isEnabled()); compose.onNodeWithContentDescription(label).assertIsDisplayed().performClick() }
     private fun clickText(label: String) { shown(hasText(label)); compose.onNodeWithText(label).scrollIfNeeded().performClick() }
     private fun screenshot(name: String) {
         val folder = File(app.getExternalFilesDir(null), "screenshots").apply { mkdirs() }
