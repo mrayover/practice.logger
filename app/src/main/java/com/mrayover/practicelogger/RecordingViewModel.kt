@@ -103,6 +103,7 @@ class RecordingViewModel(application: Application) : AndroidViewModel(applicatio
     private var recordingScreenOpen = false
     internal var foregroundActive by mutableStateOf(false); private set
     private var recorder: MediaRecorder? = null
+    internal var transcribeContextProvider: (() -> String)? = null
     private var pending: PendingTake? = null
     var reviewTake by mutableStateOf<BlockTake?>(null); private set
     private var reviewPending: PendingTake? = null
@@ -283,7 +284,7 @@ class RecordingViewModel(application: Application) : AndroidViewModel(applicatio
         var draft: PendingTake? = null
         try {
             val devices = if (alongsideReference) audioDevices() else null
-            draft = repository.prepare(blockId).copy(transcribeActivityId = transcribeActivityId, transcribeContext = transcribeContext)
+            draft = repository.prepare(blockId).copy(transcribeActivityId = transcribeActivityId, transcribeContext = transcribeContextProvider?.invoke() ?: transcribeContext)
             val audio = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(app) else MediaRecorder()
             created = audio
             audio.setAudioSource(MediaRecorder.AudioSource.MIC)

@@ -52,6 +52,7 @@ class MasterAudioMarkerRepository(private val db: BlockDatabase) {
                 check(db.markers().find(id)?.mediaId == mediaId) { "Marker no longer exists." }
                 check(db.markers().update(marker) == 1)
             }
+            if (endMs != null) db.chordDocuments().create(ChordDocument(UUID.randomUUID().toString(), mediaId, marker.id))
             marker
         }
     }

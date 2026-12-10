@@ -61,6 +61,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
         links.find { it.takeId == take.id }?.activityId
     }
     val ids = links.filter { it.activityId == effectiveActivity }.map { it.takeId }.toSet()
+    SideEffect { vm.transcribeContextProvider = ::snapshot }
+    DisposableEffect(vm) { onDispose { vm.transcribeContextProvider = null } }
     val contextIds = contexts.filter { runCatching { org.json.JSONObject(it.snapshot).optString("referenceId") == asset?.id }.getOrDefault(false) }.map { it.takeId }.toSet()
     val takes = all.filter { if (blockHost != null) it.blockId == blockHost.placement.sourceBlockId else it.id in contextIds || it.id in ids }
     val selected = takes.find { it.id == selectedId } ?: takes.firstOrNull()

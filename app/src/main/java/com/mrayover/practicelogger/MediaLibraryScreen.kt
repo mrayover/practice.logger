@@ -334,7 +334,7 @@ internal fun libraryGalleryFilename(displayName: String?, mime: String?): String
     }
     deleteId?.let { id ->
         AlertDialog(onDismissRequest = { deleteId = null }, title = { Text("Delete Library item?") },
-            text = { Text("Delete “${assets.find { it.id == id }?.title.orEmpty()}”, its local original and any master audio markers? This cannot be undone. Your source outside the app is kept.") },
+            text = { Text("Delete “${assets.find { it.id == id }?.title.orEmpty()}”, its local original, master audio markers, chord charts and notes? This cannot be undone. Your source outside the app is kept.") },
             confirmButton = { TextButton(onClick = { vm.delete(id); deleteId = null }, enabled = enabled) { Text("Delete item") } },
             dismissButton = { if (selectionRole == null) TextButton(onClick = { deleteId = null }) { Text("Cancel") } })
     }

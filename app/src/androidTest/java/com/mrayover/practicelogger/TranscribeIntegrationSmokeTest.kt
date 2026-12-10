@@ -74,6 +74,8 @@ class TranscribeIntegrationSmokeTest {
         waitFor { recorder.reviewTake == null && !recorder.busy }
         val saved = runBlocking { db.chordDocuments().contexts().first().single() }
         assertEquals(2200L, JSONObject(saved.snapshot).getLong("bMs"))
+        compose.runOnIdle { timer.stop() }
+        waitFor { !timer.hasActivity && !timer.busy }
         compose.runOnIdle { timer.configure("TIMED", 1); timer.start() }
         waitFor { timer.running && timer.elapsedMs > 300 }
         compose.runOnIdle { timer.pause() }

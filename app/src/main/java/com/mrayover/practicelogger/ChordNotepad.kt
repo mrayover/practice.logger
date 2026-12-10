@@ -54,7 +54,7 @@ import androidx.compose.ui.unit.dp
     var symbol by rememberSaveable { mutableStateOf("") }
     var menu by remember { mutableStateOf(false) }
     var meter by rememberSaveable { mutableStateOf(false) }
-    fun write(next: List<ChordItem>) { save(document.copy(items = encodeChordItems(next))) }
+    fun write(next: List<ChordItem>) { if (next.size <= 2000) save(document.copy(items = encodeChordItems(next))) }
     fun enter(index: Int, edit: Boolean) {
         insertAt = index; editIndex = index.takeIf { edit }
         symbol = if (edit) items[index].text else ""; entering = true

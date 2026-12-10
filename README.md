@@ -1,3 +1,7 @@
+# Transcribe integration and Chord Notepad
+
+Transcribe provides a compact reference player, section-specific chord charts and notes, permanent piano and Free Record footer. Create a Practice or Transcribe Block and choose Timed or Free practice; both use the existing session and reward accounting. Tap the standalone timer to change its timing mode before starting. [Behavior and recovery](docs/TRANSCRIBE_WORKSPACE.md) · [Actual build and verification](CURRENT_STATE.md).
+
 # Transcribe workspace refinement
 
 The assigned workspace refinement adds compact metronome and personal Free Record/history to dedicated Transcribe and removes regular Block waveforms. [Behavior and ownership](docs/TRANSCRIBE_WORKSPACE.md) · [Actual verification and delivery](CURRENT_STATE.md). PDF Focus remains preserved. Full Transcribe Block types and Timed/Free handling follow separately.

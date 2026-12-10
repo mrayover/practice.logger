@@ -39,7 +39,7 @@ internal fun rememberAudioDisplayState(player: LibraryAudioController): State<Li
 @OptIn(ExperimentalLayoutApi::class)
 @Composable fun LibraryAudioScreen(asset: MediaAsset, close: () -> Unit, vm: LibraryAudioViewModel = viewModel(), onChangeAudio: (() -> Unit)? = null, stopwatch: (@Composable () -> Unit)? = null, onRecordReference: (() -> Unit)? = null,
     workspaceControls: (@Composable () -> Unit)? = null, recordingControls: (@Composable () -> Unit)? = null,
-    hideReferenceWaveform: Boolean = false, workspaceBusy: Boolean = false, chordVm: ChordDocumentViewModel? = null) {
+    hideReferenceWaveform: Boolean = false, workspaceBusy: Boolean = false, chordVm: ChordDocumentViewModel? = null, blockId: String? = null) {
     val standalone = onChangeAudio != null
     val player = vm.controller
     val state by rememberAudioDisplayState(player)
@@ -61,7 +61,7 @@ internal fun rememberAudioDisplayState(player: LibraryAudioController): State<Li
     var markersExpanded by rememberSaveable { mutableStateOf(false) }
     var loopExpanded by rememberSaveable { mutableStateOf(false) }
     var pianoExpanded by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(asset.id) { vm.open(asset.id) }
+    LaunchedEffect(asset.id, blockId) { if (blockId == null) vm.open(asset.id) else vm.openBlock(blockId, asset.id, duration) }
     DisposableEffect(lifecycle, asset.id) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -232,7 +232,7 @@ internal fun rememberAudioDisplayState(player: LibraryAudioController): State<Li
     }
     deleteId?.let { id -> AlertDialog(onDismissRequest = { if (!vm.saving) deleteId = null }, title = { Text("Delete master marker?") },
         text = { Text("Delete this marker, its chord chart and notes? The audio is kept.") },
-        confirmButton = { TextButton(onClick = { vm.delete(id) { deleteId = null } }, enabled = !vm.saving) { Text("Delete marker") } },
+        confirmButton = { TextButton(onClick = { if (chordVm != null) chordVm.leave { vm.delete(id) { vm.selectSection(null); deleteId = null } } else vm.delete(id) { deleteId = null } }, enabled = !vm.saving) { Text("Delete marker") } },
         dismissButton = { TextButton(onClick = { deleteId = null }, enabled = !vm.saving) { Text("Cancel") } }) }
 }
 

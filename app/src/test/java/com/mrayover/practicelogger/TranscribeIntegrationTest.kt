@@ -28,7 +28,7 @@ class TranscribeIntegrationTest {
                 for (i in 0 until entities.length()) {
                     val entity = entities.getJSONObject(i)
                     old.execSQL(entity.getString("createSql").replace("\u0024{TABLE_NAME}", entity.getString("tableName")))
-                    val indexes = entity.getJSONArray("indices")
+                    val indexes = entity.optJSONArray("indices") ?: org.json.JSONArray()
                     for (j in 0 until indexes.length()) old.execSQL(indexes.getJSONObject(j).getString("createSql").replace("\u0024{TABLE_NAME}", entity.getString("tableName")))
                 }
                 old.execSQL("INSERT INTO blocks(id,name,action,durationMinutes,notes,archived,createdAt,updatedAt,sourceLocation) VALUES('old','Old','Play',5,'',0,1,1,'')")

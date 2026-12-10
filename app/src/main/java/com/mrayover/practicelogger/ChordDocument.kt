@@ -64,8 +64,10 @@ class ChordDocumentViewModel(app: Application) : AndroidViewModel(app) {
     var message by mutableStateOf<String?>(null); private set
     var loading by mutableStateOf(false); private set
     private var generation = 0
+    private var requested: Pair<String, String?>? = null
     private val pending = linkedMapOf<String, ChordDocument>()
     fun open(mediaId: String, sectionId: String?) {
+        requested = mediaId to sectionId
         val key = sectionId.orEmpty()
         if (document?.let { it.mediaId == mediaId && it.sectionKey == key } == true) return
         val version = ++generation
@@ -77,7 +79,7 @@ class ChordDocumentViewModel(app: Application) : AndroidViewModel(app) {
                 dao.create(candidate)
                 val saved = checkNotNull(dao.find(mediaId, key))
                 if (generation == version) { document = saved; message = null }
-            } } catch (_: Exception) { message = "Could not save or open notes. Retry; your edits are retained." }
+            } } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { message = "Could not save or open notes. Retry; your edits are retained." }
             finally { if (generation == version) loading = false }
         }
     }
@@ -86,9 +88,9 @@ class ChordDocumentViewModel(app: Application) : AndroidViewModel(app) {
         decodeChordItems(value.items)
         document = value; pending[value.id] = value
         viewModelScope.launch { try { writes.withLock { flush() }; message = null }
-            catch (_: Exception) { message = "Notes not saved. Check storage and tap Retry." } }
+            catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { message = "Notes not saved. Check storage and tap Retry." } }
     }
-    fun retry() { document?.let(::edit) }
+    fun retry() { val value = document; if (value != null) edit(value) else requested?.let { open(it.first, it.second) } }
     private suspend fun flush() {
         for (value in pending.values.toList()) {
             check(dao.update(value) == 1)
@@ -97,7 +99,7 @@ class ChordDocumentViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun leave(done: () -> Unit) { viewModelScope.launch {
         try { writes.withLock { flush() }; done() }
-        catch (_: Exception) { message = "Could not save notes. Retry before leaving." }
+        catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { message = "Could not save notes. Retry before leaving." }
     } }
 }
 

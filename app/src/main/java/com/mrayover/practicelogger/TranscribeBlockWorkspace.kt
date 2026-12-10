@@ -10,7 +10,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 
 internal data class TranscribeBlockHost(val bundle: SessionBundle, val practice: PracticeViewModel,
-    val images: ImageReferenceViewModel, val goalName: String?, val onHome: () -> Unit) {
+    val images: ImageReferenceViewModel, val goalName: String?, val onHome: () -> Unit, val onNavigationCancelled: () -> Unit) {
     val placement get() = checkNotNull(bundle.current)
 }
 
@@ -36,7 +36,7 @@ internal data class TranscribeBlockHost(val bundle: SessionBundle, val practice:
         TextButton(onClick = { if (vm.running) vm.pause() else vm.resume(overtime = reached) }, enabled = !vm.busy) {
             Text(if (vm.running) "Pause" else if (reached) "Continue" else "Start")
         }
-        Text(host.goalName ?: "No Goal", Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+        Text(host.goalName ?: LocalGoalIndicators.current.block(p.sourceBlockId)?.goal?.title ?: "No Goal", Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, maxLines = 1)
         var actions by remember { mutableStateOf(false) }
         Box {
             TextButton(onClick = { actions = true }, enabled = !busy && !vm.busy) { Text("Finish") }

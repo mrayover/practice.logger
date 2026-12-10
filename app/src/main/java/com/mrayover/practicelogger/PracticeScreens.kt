@@ -174,7 +174,7 @@ private fun BlockReady(bundle: SessionBundle, current: Placement, vm: PracticeVi
         return
     }
     if (current.blockType == "TRANSCRIBE") {
-        TranscribeBlockWorkspace(TranscribeBlockHost(bundle, vm, images, goalName, onHome)); return
+        TranscribeBlockWorkspace(TranscribeBlockHost(bundle, vm, images, goalName, onHome, onNavigationCancelled)); return
     }
     val activity = LocalContext.current as? android.app.Activity
     DisposableEffect(current.id, vm, recordings) {

@@ -81,7 +81,7 @@ internal fun StandaloneTranscribeScreen(
                 onChangeAudio = { if (!recordingBusy) choosing = true }, stopwatch = stopwatch,
                 onRecordReference = { if (!recordingBusy) recordingReference = true },
                 workspaceControls = { TranscribeMetronome(click) }, recordingControls = recording,
-                hideReferenceWaveform = false, workspaceBusy = recordingBusy, chordVm = chords)
+                hideReferenceWaveform = false, workspaceBusy = recordingBusy, chordVm = chords, blockId = blockHost?.placement?.sourceBlockId)
         }
     } else {
         BackHandler(onBack = ::leave)
@@ -104,11 +104,11 @@ internal fun StandaloneTranscribeScreen(
             recording()
         }
     }
-    if (confirmExit && blockHost != null) AlertDialog(onDismissRequest = { confirmExit = false }, title = { Text("Leave practice?") }, text = { Text("Save this session for later?") }, confirmButton = { TextButton(onClick = { confirmExit = false; blockHost.practice.saveForLater(blockHost.bundle.session.id, blockHost.placement.id, blockHost.placement.note, preserveNote = true) }) { Text("Back to Main") } }, dismissButton = { TextButton(onClick = { confirmExit = false }) { Text("Continue") } })
+    if (confirmExit && blockHost != null) AlertDialog(onDismissRequest = { confirmExit = false; blockHost.onNavigationCancelled() }, title = { Text("Leave practice?") }, text = { Text("Save this session for later?") }, confirmButton = { TextButton(onClick = { confirmExit = false; blockHost.practice.saveForLater(blockHost.bundle.session.id, blockHost.placement.id, blockHost.placement.note, preserveNote = true) }) { Text("Back to Main") } }, dismissButton = { TextButton(onClick = { confirmExit = false; blockHost.onNavigationCancelled() }) { Text("Continue") } })
     if (recordingReference) RecordReferenceDialog(null, null,
-        onClose = { recordingReference = false }, onKept = { if (blockHost == null) timer.selectAudio(it) else { blockAudioId = it; blockHost.images.choose(blockHost.placement.sourceBlockId, MediaRole.AUDIO, it) }; recordingReference = false })
+        onClose = { recordingReference = false }, onKept = { if (blockHost == null) timer.selectAudio(it) else { blockHost.images.addAudio(blockHost.placement.sourceBlockId, it) { added -> blockAudioId = added } }; recordingReference = false })
     if (choosing) LibraryMediaPicker(MediaRole.AUDIO, selectedId, onClose = { choosing = false },
-        allowAudioImport = true, onChoose = { if (blockHost == null) timer.selectAudio(it) else { blockAudioId = it; blockHost.images.choose(blockHost.placement.sourceBlockId, MediaRole.AUDIO, it) }; choosing = false })
+        allowAudioImport = true, onChoose = { if (blockHost == null) timer.selectAudio(it) else { blockHost.images.addAudio(blockHost.placement.sourceBlockId, it) { added -> blockAudioId = added } }; choosing = false })
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -116,43 +116,47 @@ internal fun StandaloneTranscribeScreen(
 private fun TranscribeStopwatch(timer: TranscribeViewModel, goals: List<GoalBundle>, recordingBusy: Boolean = false) {
     var chooseGoal by remember { mutableStateOf(false) }
     val goal = goals.find { it.goal.id == timer.goalId }?.goal
-    val seconds = (if (timer.timingMode == "TIMED") (timer.configuredMs - timer.elapsedMs).coerceAtLeast(0) else timer.elapsedMs) / 1000
-    val time = String.format(Locale.ROOT, "%02d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
+    val display = if (timer.timingMode == "TIMED") kotlin.math.abs(timer.configuredMs - timer.elapsedMs) else timer.elapsedMs
+    val seconds = display / 1000
+    val time = (if (timer.timeReached) "+" else "") + String.format(Locale.ROOT, "%02d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
+    var timingSettings by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {
-        if (!timer.hasActivity) Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            TimingModePicker(timer.timingMode, !timer.busy) { timer.configure(it, (timer.configuredMs / 60000).toInt()) }
-            if (timer.timingMode == "TIMED") {
-                var minutes by rememberSaveable { mutableStateOf("5") }
-                OutlinedTextField(minutes, { minutes = it; it.toIntOrNull()?.let { value -> timer.configure("TIMED", value) } }, label = { Text("Min") }, singleLine = true, modifier = Modifier.width(80.dp))
-            }
-        }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(time, style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.align(androidx.compose.ui.Alignment.CenterVertically))
-            if (!timer.running && !timer.finishing) {
-                TextButton(onClick = timer::start, enabled = timer.ready && !timer.busy) {
-                    Text(if (timer.hasActivity) "Resume" else "Start")
-                }
-            }
-            if (timer.running) TextButton(onClick = timer::pause) { Text("Pause") }
-            if (timer.hasActivity) {
-                TextButton(onClick = timer::stop, enabled = !timer.busy && !recordingBusy) { Text("Stop & Save") }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.Center) {
+            TextButton(onClick = { timingSettings = true }, enabled = !timer.hasActivity && !timer.busy,
+                contentPadding = PaddingValues(horizontal = 2.dp)) { Text(time, style = MaterialTheme.typography.titleMedium) }
+            if (!timer.finishing) TextButton(onClick = { if (timer.running) timer.pause() else timer.start() }, enabled = timer.ready && !timer.busy,
+                contentPadding = PaddingValues(horizontal = 5.dp)) {
+                Text(if (timer.running) "Pause" else if (timer.timeReached) "Continue" else "Start")
             }
             Box {
-                TextButton(onClick = { chooseGoal = true }, enabled = timer.ready && !timer.busy && !timer.finishing) {
-                    Text(goal?.title?.let { "Goal · $it" } ?: "No Goal")
+                TextButton(onClick = { chooseGoal = true }, enabled = timer.ready && !timer.busy && !timer.finishing,
+                    contentPadding = PaddingValues(horizontal = 4.dp), modifier = Modifier.widthIn(max = 120.dp)) {
+                    Text(goal?.title ?: "No Goal", maxLines = 1)
                 }
-                DropdownMenu(expanded = chooseGoal, onDismissRequest = { chooseGoal = false }) {
+                DropdownMenu(chooseGoal, { chooseGoal = false }) {
                     DropdownMenuItem(text = { Text("No Goal") }, onClick = { timer.selectGoal(null); chooseGoal = false })
                     activeGoals(goals).forEach { entry ->
-                        DropdownMenuItem(text = { Text(entry.goal.title) },
-                            onClick = { timer.selectGoal(entry.goal.id); chooseGoal = false })
+                        DropdownMenuItem(text = { Text(entry.goal.title) }, onClick = { timer.selectGoal(entry.goal.id); chooseGoal = false })
                     }
                 }
             }
+            if (timer.hasActivity) TextButton(onClick = timer::stop, enabled = !timer.busy && !recordingBusy,
+                contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Finish") }
+            else TextButton(onClick = { timingSettings = true }, contentPadding = PaddingValues(horizontal = 2.dp)) { Text(if (timer.timingMode == "FREE") "Free" else "Timed") }
         }
         timer.message?.let { Text(it, style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
         if (!timer.ready && !timer.busy) TextButton(onClick = timer::reload) { Text("Retry") }
+    }
+    if (timingSettings) {
+        var mode by rememberSaveable { mutableStateOf(timer.timingMode) }
+        var minutes by rememberSaveable { mutableStateOf((timer.configuredMs / 60000).toString()) }
+        AlertDialog(onDismissRequest = { timingSettings = false }, title = { Text("Practice timing") }, text = { Column {
+            TimingModePicker(mode) { mode = it }
+            if (mode == "TIMED") OutlinedTextField(minutes, { minutes = it }, label = { Text("Minutes") }, singleLine = true,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
+        } }, confirmButton = { TextButton(onClick = { timer.configure(mode, minutes.toIntOrNull() ?: 5); timingSettings = false },
+            enabled = mode == "FREE" || minutes.toIntOrNull() in 1..1440) { Text("Apply") } },
+            dismissButton = { TextButton(onClick = { timingSettings = false }) { Text("Cancel") } })
     }
 }
