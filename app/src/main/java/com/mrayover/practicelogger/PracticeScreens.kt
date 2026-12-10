@@ -283,7 +283,7 @@ private fun BlockReady(bundle: SessionBundle, current: Placement, vm: PracticeVi
         }).onSizeChanged {
             if (panelOpen && !editingInShortPanel) workspaceHeaderHeight = with(density) { it.height.toDp() }
         }.testTag("practice-workspace-viewport")) {
-            FocusedWorkspace(current, images, if (panelOpen) Modifier.fillMaxWidth() else Modifier.fillMaxSize(), suppressed = panelOpen || bpmDialog, sideBySideHeaders = sideBySideHeaders, focusControls = { PdfFocusMetronome(vm, recordings.recording || recordings.busy) }, onReveal = {
+            FocusedWorkspace(current, images, if (panelOpen) Modifier.fillMaxWidth() else Modifier.fillMaxSize(), suppressed = panelOpen || bpmDialog, sideBySideHeaders = sideBySideHeaders, focusControls = { PdfPracticeControls(vm, recordings) }, onReveal = {
                 focusManager.clearFocus(force = true); keyboard?.hide()
                 if (!transcribing || !audioBusy) {
                     transportPanel = null

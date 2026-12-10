@@ -25,14 +25,15 @@ class PdfFocusWorkflowTest {
     private val practice get() = ViewModelProvider(compose.activity)[PracticeViewModel::class.java]
 
     @Test fun libraryAndPracticeKeepMarkingsViewAndSessionOwnership() {
-        val bytes = PdfDocument().use { document ->
+        val document = PdfDocument()
+        val bytes = try {
             for (n in 1..2) {
                 val page = document.startPage(PdfDocument.PageInfo.Builder(300, 400, n).create())
                 page.canvas.drawColor(if (n == 1) Color.WHITE else Color.LTGRAY)
                 document.finishPage(page)
             }
             ByteArrayOutputStream().also(document::writeTo).toByteArray()
-        }
+        } finally { document.close() }
         val asset = runBlocking { images.library.import("Focus score.pdf", "application/pdf") { bytes.inputStream() } }
         fun libraryShapes() = runBlocking { db.visualOverlays().read(asset.id) }
         clickText("Library")

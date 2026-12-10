@@ -149,7 +149,7 @@ import kotlin.coroutines.coroutineContext
         // PDF controls can exceed a large-text workspace. Keep a usable image inside
         // the existing scroll panel instead of collapsing the bitmap to one pixel.
         val cap = if (fitAvailableHeight) (maxHeight - guideHeight - 4.dp).coerceAtLeast(minimumHeight) else maxHeight
-        val viewerHeight = if (fitAvailableHeight) cap else (maxWidth * (bitmap.height.toFloat() / bitmap.width)).coerceIn(minOf(180.dp, cap), cap)
+        val viewerHeight = if (fitAvailableHeight && pdf) cap else (maxWidth * (bitmap.height.toFloat() / bitmap.width)).coerceIn(minOf(180.dp, cap), cap)
         Box(Modifier.fillMaxWidth().height(viewerHeight).clipToBounds().background(MaterialTheme.colorScheme.surfaceVariant)
             .onSizeChanged { size = it }.testTag("reference-viewer")
             .semantics {

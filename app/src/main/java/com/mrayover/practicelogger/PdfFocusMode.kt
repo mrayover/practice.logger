@@ -60,8 +60,7 @@ import kotlinx.coroutines.withContext
                     }
                     val result = loaded
                     val pageShapes = currentShapes.filter { it.page == page }
-                    Column(Modifier.fillMaxWidth().heightIn(max = height * .4f)
-                        .verticalScroll(rememberScrollState())) {
+                    Column(Modifier.fillMaxWidth()) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             PdfIcon(if (full) R.drawable.ic_pdf_exit else R.drawable.ic_pdf_expand,
                                 if (full) "Exit PDF Focus Mode" else "Open PDF Focus Mode", !workspace.busy) { focus = !full }
@@ -69,7 +68,7 @@ import kotlinx.coroutines.withContext
                                 workspace.select(null); workspace.peek(false); page--
                             }
                             Text(if (full) "${page + 1}/${result?.pageCount ?: "…"}" else "Page ${page + 1} of ${result?.pageCount ?: "…"}", Modifier.weight(1f),
-                                style = MaterialTheme.typography.labelMedium)
+                                style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             PdfIcon(R.drawable.ic_pdf_next, "Next page", result != null && page + 1 < result.pageCount && !workspace.busy) {
                                 workspace.select(null); workspace.peek(false); page++
                             }
@@ -81,7 +80,10 @@ import kotlinx.coroutines.withContext
                             }
                         }
                         if (result != null && workspace.editing) {
-                            OverlayToolbar(workspace, currentShapes, pageShapes, result.pageCount, currentActive, compact = true)
+                            Column(Modifier.fillMaxWidth().heightIn(max = (height * .4f - 48.dp).coerceAtLeast(48.dp))
+                                .verticalScroll(rememberScrollState())) {
+                                OverlayToolbar(workspace, currentShapes, pageShapes, result.pageCount, currentActive, compact = true)
+                            }
                         } else workspace.message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                     }
                     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -135,4 +137,18 @@ import kotlinx.coroutines.withContext
             vm.clickError?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         }
     }
+}
+
+@Composable internal fun PdfPracticeControls(vm: PracticeViewModel, recordings: RecordingViewModel) {
+    // Retain the existing capture/review escape hatch; no new audio owner or transport.
+    if (recordings.recording || recordings.reviewTake != null) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (recordings.recording) "Recording · ${practiceTime(recordings.elapsedMs)}" else "Take · Not saved",
+                Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+            if (recordings.recording) TextButton(onClick = { recordings.finishCapture() },
+                enabled = recordings.ready && !recordings.busy) { Text(if (recordings.phrasing) "Cancel phrase" else "Stop") }
+            else TextButton(onClick = recordings::saveReview, enabled = !recordings.busy) { Text("Save") }
+        }
+    }
+    PdfFocusMetronome(vm, recordings.recording || recordings.busy)
 }
