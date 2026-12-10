@@ -1,4 +1,4 @@
-# Transcribe integration and Chord Notepad foundation — assigned December 10
+# Transcribe integration and Chord Notepad foundation — delivered build 183
 
 The owner assigns the shared Transcribe workspace refinement, section-specific ordered chord documents/notes, permanent piano/footer, recording-context snapshots, selectable Practice/Transcribe Blocks and Timed/Free practice. Reuse existing audio, Room, practice accounting, completion/reflection and earned rewards. This assignment supersedes the earlier deferral of selectable Block types and I1D. Harmonic interpretation, chord playback and Composer integration remain deferred. Compile and run one focused smoke pass; no comprehensive regression, new CI workflow or device matrix. See [workspace contract](docs/TRANSCRIBE_WORKSPACE.md) and [actual delivery](CURRENT_STATE.md).
 

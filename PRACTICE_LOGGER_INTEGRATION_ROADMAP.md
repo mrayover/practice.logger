@@ -1,5 +1,7 @@
 # practice.logger — Integrated Musician's Workspace and Study Packs
 
+**December 10 implementation — signed 0.64.0 / build 183:** Transcribe workspace refinement, selectable Transcribe Blocks, Timed/Free practice, recording-context snapshots and the Chord Notepad/section-note foundation are implemented. Harmonic interpretation, chart playback and Composer integration remain deferred. [Actual delivery and verification limits](CURRENT_STATE.md).
+
 **Date:** 2026-12-04 (Pacific/Honolulu).
 **Repository / working branch:** `mrayover/practice.logger` / `block-ux-stage1`.
 **Reviewed published HEAD:** `8dc63cb67da98e75ea26b207980f5d989fbfdbcc`.
