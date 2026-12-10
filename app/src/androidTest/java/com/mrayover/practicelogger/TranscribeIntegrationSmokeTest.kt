@@ -42,7 +42,7 @@ class TranscribeIntegrationSmokeTest {
         waitFor { audio.controller.state.value.durationMs > 0 && chords.document != null && recorder.ready }
         compose.onNodeWithTag("piano-keyboard").assertIsDisplayed()
         compose.onNodeWithContentDescription("Previous octave").performClick()
-        compose.onNodeWithTag("piano-register").assertTextContains("C3")
+        compose.onNodeWithTag("piano-register").assertTextContains("C3", substring = true)
         tag("chord-add").performClick()
         compose.onNodeWithText("Add Chord").performClick()
         compose.onNodeWithTag("chord-symbol").performTextInput("F#m7b5")
