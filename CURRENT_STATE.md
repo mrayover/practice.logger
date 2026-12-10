@@ -1,4 +1,16 @@
-# Current state - Document scanner callback repair
+# Current state - PDF Focus Mode candidate
+
+December 9, 2026 (America/Los_Angeles). Owner-assigned full-screen PDF reading/marking from Block references and Library, with a compact shared practice metronome. Candidate **0.62.0 / build 181**, application source `08ceef38b1fbb08f63498b2327c63edeb7415a6c` on `block-ux-stage1`. Room 31 adds only Library-original-owned visual markings; explicit 30→31 migration preserves all prior tables. Complete ZIP 16 carries these records with frozen 1–15 readers; JSON 7 is unchanged. [Behavior and ownership](docs/PDF_FOCUS_MODE.md).
+
+**Verified so far.** Five focused host methods (two persistence/migration/portable-record checks and three geometry checks) passed in [48462504986](https://github.com/mrayover/practice.logger/actions/runs/48462504986), source `5a8978ac8c81359dcc845c48ce7c3c3b6427ba8b`. Release assembly completed, but that workflow failed compiling the new native fixture because PdfDocument is not Closeable. Source 08ce corrects fixture cleanup and adds pinned capture Stop/Cancel/Save, fixed-position PDF controls and unchanged standard-image sizing. The generated Room 31 schema adds only library_visual_overlays; every Room 30 entity definition is unchanged. [Scoped final assembly/native workflow](https://github.com/mrayover/practice.logger/actions/runs/48463262754) is in progress; no native pass, signed candidate or phone acceptance is claimed.
+
+**Local environment limitation.** During the task, the Windows tool configuration refreshed with Unix permission roots (`/workspace` and `/home/agent/...`). Shell execution, writes and desktop control then failed before starting. The application sources and schema were written in the canonical Windows checkout before that failure and published through GitHub. Local Git metadata remains at `d4c51aa`; existing scanner/artwork changes and previous distributions were preserved. Current documentation updates after the environment failure are remote-only until local access returns. The latest signed delivery remains build 180 below.
+
+**Exact next task.** Finish this scoped candidate's CI, restore local Windows tool access, and use the existing permanent-key publisher to verify/deliver source 08ce as build 181; then perform the PDF Focus phone checklist. No further product increment or F1 is assigned.
+
+---
+
+# Previous delivery - Document scanner callback repair
 
 November 22, 2026. The owner reported that build 179 returned to the Media Library with “The scanner did not return a readable PDF” after capturing a page and tapping Next on a Galaxy S26 Ultra.
 
