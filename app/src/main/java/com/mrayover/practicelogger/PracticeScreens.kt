@@ -399,7 +399,7 @@ private fun BlockReady(bundle: SessionBundle, current: Placement, vm: PracticeVi
             Button(onClick=recordings::saveReview,enabled=!recordings.busy,
                 modifier=Modifier.heightIn(min=48.dp).testTag("review-save")) { Text("Save") }
         }
-        if (recordings.recording && (!panelOpen || transcribing)) {
+        if (recordings.recording && (!loopPanelOpen || transcribing)) {
             val status: @Composable (Modifier) -> Unit = { modifier ->
                 Text(if (recordings.countInBeat > 0) "Count-in · ${recordings.countInBeat} of ${recordings.countInTotal}" else "Recording · " + practiceTime(recordings.elapsedMs),
                     color = PracticeTheme.colors.recording, style = MaterialTheme.typography.bodyMedium, modifier = modifier)

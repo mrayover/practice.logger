@@ -91,6 +91,28 @@ class TranscribeWorkspaceTest {
         assertArrayEquals(bytes, File(app.filesDir, "media-library/${asset.fileName}").readBytes())
         val folder = File(compose.activity.getExternalFilesDir(null), "transcribe-workspace").apply { mkdirs() }
         device.takeScreenshot(File(folder, "workspace.png"))
+        tag("audio-close").performClick()
+        val session = runBlocking {
+            val block = BlockRepository(db).save(null, BlockDraft("Compact recording", "Play a phrase"))
+            val takeId = java.util.UUID.randomUUID().toString()
+            File(app.filesDir, "recordings/$takeId.wav").writeBytes(bytes)
+            db.takes().insert(BlockTake(takeId, block, System.currentTimeMillis(), durationMs = 8000, fileName = "$takeId.wav"))
+            SessionRepository(db).let { it.addBlock(block); it.start() }
+        }
+        compose.runOnIdle { models[PracticeViewModel::class.java].openSession(session) }
+        prepReadyBlock(compose)
+        val blockRecorder = models[RecordingViewModel::class.java]
+        waitFor { blockRecorder.ready }
+        compose.onNodeWithTag("practice-free-waveform").assertDoesNotExist()
+        tag("practice-free-record").performClick()
+        waitFor { blockRecorder.recording && blockRecorder.elapsedMs >= 1200 }
+        compose.onAllNodesWithTag("practice-recording-stop").assertCountEquals(1)
+        compose.onNodeWithTag("practice-free-waveform").assertDoesNotExist()
+        tag("practice-recording-stop").performClick()
+        waitFor { blockRecorder.reviewTake != null && !blockRecorder.busy }
+        compose.onNodeWithTag("practice-review-waveform").assertDoesNotExist()
+        tag("review-save").performClick()
+        waitFor { blockRecorder.reviewTake == null && !blockRecorder.busy }
     }
 
     private fun wave(): ByteArray {
