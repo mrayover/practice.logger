@@ -122,7 +122,7 @@ internal class OverlayWorkspace(
         busy = true
         message = null
         scope.launch {
-            try { action() }
+            try { action(); if (message == null) message = "Saved" }
             catch (cancelled: CancellationException) { throw cancelled }
             catch (failure: IllegalArgumentException) { message = failure.message ?: "Could not save markings." }
             catch (failure: IllegalStateException) { message = failure.message ?: "Could not save markings." }

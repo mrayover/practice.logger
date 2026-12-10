@@ -33,6 +33,7 @@ import kotlinx.coroutines.withContext
 ) {
     var focus by rememberSaveable(identity) { mutableStateOf(false) }
     var page by rememberSaveable(identity) { mutableIntStateOf(0) }
+    var reset by rememberSaveable(identity) { mutableIntStateOf(0) }
     var retry by remember(identity) { mutableIntStateOf(0) }
     val pageStates = rememberSaveableStateHolder()
     // Updated captures keep the movable renderer current without replacing its composition.
@@ -67,11 +68,12 @@ import kotlinx.coroutines.withContext
                             PdfIcon(R.drawable.ic_pdf_previous, "Previous page", page > 0 && !workspace.busy) {
                                 workspace.select(null); workspace.peek(false); page--
                             }
-                            Text("${page + 1}/${result?.pageCount ?: "…"}", Modifier.weight(1f),
+                            Text(if (full) "${page + 1}/${result?.pageCount ?: "…"}" else "Page ${page + 1} of ${result?.pageCount ?: "…"}", Modifier.weight(1f),
                                 style = MaterialTheme.typography.labelMedium)
                             PdfIcon(R.drawable.ic_pdf_next, "Next page", result != null && page + 1 < result.pageCount && !workspace.busy) {
                                 workspace.select(null); workspace.peek(false); page++
                             }
+                            PdfIcon(R.drawable.ic_pdf_reset, "Reset PDF zoom") { reset++ }
                             PdfIcon(R.drawable.ic_pdf_edit, if (workspace.editing) "View PDF" else "Annotate PDF",
                                 currentActive && !workspace.busy) {
                                 if (workspace.editing) workspace.endEdit()
@@ -88,7 +90,7 @@ import kotlinx.coroutines.withContext
                             result == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                             else -> pageStates.SaveableStateProvider(page) {
                                 ZoomableReference(result.bitmap, 0.dp, true, maxHeight, true,
-                                    overlayEditing = currentActive && workspace.editing) { transform ->
+                                    resetKey = reset, overlayEditing = currentActive && workspace.editing) { transform ->
                                     OverlayLayer(workspace, transform, pageShapes, page, result.pageCount, currentActive)
                                 }
                             }
@@ -114,7 +116,7 @@ import kotlinx.coroutines.withContext
 
 @Composable internal fun PdfFocusMetronome(vm: PracticeViewModel, blocked: Boolean) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    Surface(color = PracticeTheme.colors.transportSurface) {
+    Surface(color = if (vm.clicking && vm.metronomePulse.lit) MaterialTheme.colorScheme.primaryContainer else PracticeTheme.colors.transportSurface) {
         Column(Modifier.fillMaxWidth()) {
             Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) {
                 PdfIcon(if (vm.clicking) R.drawable.ic_pdf_stop else R.drawable.ic_pdf_play,
@@ -124,7 +126,7 @@ import kotlinx.coroutines.withContext
                 Text("${vm.workingBpm} BPM", style = MaterialTheme.typography.labelMedium)
                 PdfIcon(R.drawable.ic_expand_more, if (expanded) "Collapse metronome" else "Expand metronome") { expanded = !expanded }
             }
-            if (expanded) BoxWithConstraints(Modifier.heightIn(max = 230.dp).fillMaxWidth()) {
+            if (expanded) BoxWithConstraints(Modifier.heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * .35f).coerceAtMost(230.dp)).fillMaxWidth()) {
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
                     MetronomeOptions(vm.metronomeConfig, vm.metronomePulse, vm.workingBpm,
                         vm::configureMetronome, vm::changeWorkingBpm, enabled = !vm.busy && !blocked, compact = true)

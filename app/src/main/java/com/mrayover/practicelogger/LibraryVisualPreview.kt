@@ -9,7 +9,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
 
-@Composable fun LibraryVisualPreview(asset: MediaAsset, repository: MediaLibraryRepository, close: () -> Unit, images: ImageReferenceViewModel = androidx.lifecycle.viewmodel.compose.viewModel()) {
+@Composable fun LibraryVisualPreview(asset: MediaAsset, repository: MediaLibraryRepository, close: () -> Unit) {
+    val images: ImageReferenceViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
     if (asset.category == "PDF") {
         val reference = remember(asset.id) { BlockVisualReference(asset.id, "library:" + asset.id, asset.mimeType, mediaId = asset.id) }
         val workspace = remember(asset.id, images) { OverlayWorkspace(reference, images.overlayScope,

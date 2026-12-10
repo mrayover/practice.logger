@@ -101,7 +101,7 @@ class PdfFocusWorkflowTest {
         clickIcon("Annotate PDF")
         compose.onNodeWithTag("overlay-tool-COVER").performClick()
         compose.overlayAction("Place Cover in the center")
-        val placement = runBlocking { SessionRepository(db).active(session).current!! }
+        val placement = runBlocking { db.sessions().find(session)!!.current!! }
         compose.waitUntil(15_000) { runBlocking { db.overlays().read(placement.sourceBlockId, "library:${asset.id}").size == 1 } }
         assertTrue(vm.clicking)
         // Force the existing timer's next foreground checkpoint to cross zero while editing.
@@ -120,7 +120,7 @@ class PdfFocusWorkflowTest {
         clickIcon("Stop click")
         compose.waitUntil(10_000) { !vm.clicking }
         clickIcon("Exit PDF Focus Mode")
-        assertTrue(runBlocking { SessionRepository(db).active(session).current!!.activeMs } >= placement.configuredMs)
+        assertTrue(runBlocking { db.sessions().find(session)!!.current!!.activeMs } >= placement.configuredMs)
         assertTrue(File(app.filesDir, "media-library/${asset.fileName}").readBytes().contentEquals(bytes))
     }
 
