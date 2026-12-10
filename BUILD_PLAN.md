@@ -1,3 +1,7 @@
+# PDF Focus Mode candidate
+
+PDFs in Block references and the Library share a full-screen reading and marking surface. Annotate exposes tools immediately; completed edits save inside Focus. Practice reuses its existing timer/metronome, with compact collapsible controls and pinned active capture/review actions. Block and Library markings retain independent ownership. Room31/complete ZIP16, frozen ZIP1–15 readers, unchanged JSON7. [Behavior](docs/PDF_FOCUS_MODE.md) · [Actual verification and delivery blocker](CURRENT_STATE.md).
+
 > **December 4, 2026 — forward roadmap:** See [Integrated Musician's Workspace and Study Packs](PRACTICE_LOGGER_INTEGRATION_ROADMAP.md) for remaining practice.logger development, including Block/Transcribe/visual refinements, live Composer accompaniment and C7 recovery, Chord Notepad, portable .pl Study Packs, adaptive courses and the separate Homestead integration boundary. It supersedes earlier remaining-feature sequencing and isolated-Composer restrictions only where explicitly extended. Existing delivery history and data/verification policies remain; each implementation increment and F1 require separate owner authorization.
 
 # Earned Blocks history and inventory
