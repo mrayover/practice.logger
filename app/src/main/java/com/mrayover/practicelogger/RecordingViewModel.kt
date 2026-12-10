@@ -25,6 +25,8 @@ class RecordingViewModel(application: Application) : AndroidViewModel(applicatio
     private val app = application
     private val db = BlockDatabase.appInstance(application)
     private val repository = TakeRepository(db, application)
+    val transcribeRecordings = db.transcribeRecordings().observeAll()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val takes = repository.takes.catch { message = "Could not load recordings. Close and reopen to retry."; emit(emptyList()) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     internal suspend fun latestAccessibleFreeRecording(takes: List<BlockTake>): BlockTake? =
@@ -269,7 +271,7 @@ class RecordingViewModel(application: Application) : AndroidViewModel(applicatio
             "Microphone permission was not allowed. Try again or enable Microphone in Android settings."
     }
     @Suppress("DEPRECATION")
-    fun startCapture(blockId: String?, reference: Boolean = false, alongsideReference: Boolean = false) {
+    fun startCapture(blockId: String?, reference: Boolean = false, alongsideReference: Boolean = false, transcribeActivityId: String? = null) {
         if (!ready || busy || recording || reviewTake != null || !foregroundActive || !recordingScreenOpen || visibleBlockId != blockId) return
         if (!hasMicrophonePermission()) { permissionResult(false); return }
         if (captureOwner != null) { message = "Another app window is recording. Stop that take first."; return }
@@ -279,7 +281,7 @@ class RecordingViewModel(application: Application) : AndroidViewModel(applicatio
         var draft: PendingTake? = null
         try {
             val devices = if (alongsideReference) audioDevices() else null
-            draft = repository.prepare(blockId)
+            draft = repository.prepare(blockId).copy(transcribeActivityId = transcribeActivityId)
             val audio = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(app) else MediaRecorder()
             created = audio
             audio.setAudioSource(MediaRecorder.AudioSource.MIC)
@@ -413,7 +415,7 @@ class RecordingViewModel(application: Application) : AndroidViewModel(applicatio
         if (!hasMicrophonePermission()) { permissionResult(false); return }
         clearReview()
         if (draft.phrase != null && draft.blockId != null) startPhrase(draft.blockId, draft.phrase)
-        else startCapture(draft.blockId, referenceCapture, alongsideReference = captureDevices != null)
+        else startCapture(draft.blockId, referenceCapture, alongsideReference = captureDevices != null, transcribeActivityId = draft.transcribeActivityId)
     }
     internal fun keepReference(expectedAudioId: String?, confirmedAudioId: String? = null, reviewedOrder: List<String>? = null, append: Boolean = false) {
         val draft = reviewPending ?: return

@@ -46,14 +46,14 @@ class PdfFocusPersistenceTest {
         db.close()
         db = BlockDatabase.open(context, name)
         try {
-            assertEquals(31, db.openHelper.writableDatabase.version)
+            assertEquals(32, db.openHelper.writableDatabase.version)
             assertEquals("score", db.media().readAll().single().id)
             val repository = LibraryVisualOverlayRepository(db)
             repository.edit(OverlayEdit(null, PracticeOverlay("mark", "score", "library:score", 0,
                 "COVER", .2f, .2f, .5f, .5f, 0, 0)), 2, true)
             val sql = db.openHelper.writableDatabase
             val tables = JSONObject()
-            portableTables.forEach { tables.put(it.name, it.snapshot(sql) {}) }
+            portableTables.filter { it.name != "transcribe_recordings" }.forEach { tables.put(it.name, it.snapshot(sql) {}) }
             val payload = JSONObject().put("version", 16).put("tables", tables)
                 .put("preferences", PortablePreferences.snapshot(context).encode())
             val records = PortableRecords(payload, 16)

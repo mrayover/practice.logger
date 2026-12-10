@@ -37,7 +37,9 @@ internal fun rememberAudioDisplayState(player: LibraryAudioController): State<Li
 }
 
 @OptIn(ExperimentalLayoutApi::class)
-@Composable fun LibraryAudioScreen(asset: MediaAsset, close: () -> Unit, vm: LibraryAudioViewModel = viewModel(), onChangeAudio: (() -> Unit)? = null, stopwatch: (@Composable () -> Unit)? = null, onRecordReference: (() -> Unit)? = null) {
+@Composable fun LibraryAudioScreen(asset: MediaAsset, close: () -> Unit, vm: LibraryAudioViewModel = viewModel(), onChangeAudio: (() -> Unit)? = null, stopwatch: (@Composable () -> Unit)? = null, onRecordReference: (() -> Unit)? = null,
+    workspaceControls: (@Composable () -> Unit)? = null, recordingControls: (@Composable () -> Unit)? = null,
+    hideReferenceWaveform: Boolean = false, workspaceBusy: Boolean = false) {
     val standalone = onChangeAudio != null
     val player = vm.controller
     val state by rememberAudioDisplayState(player)
@@ -56,6 +58,8 @@ internal fun rememberAudioDisplayState(player: LibraryAudioController): State<Li
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val activity = LocalContext.current as? Activity
     val compactHeight = LocalConfiguration.current.screenHeightDp / LocalDensity.current.fontScale < 480
+    var markersExpanded by rememberSaveable { mutableStateOf(false) }
+    var loopExpanded by rememberSaveable { mutableStateOf(false) }
     var pianoExpanded by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(asset.id) { vm.open(asset.id) }
     DisposableEffect(lifecycle, asset.id) {
@@ -75,7 +79,7 @@ internal fun rememberAudioDisplayState(player: LibraryAudioController): State<Li
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) player.setForeground(true)
         onDispose {
             lifecycle.removeObserver(observer)
-            if (standalone || activity?.isChangingConfigurations != true) vm.close()
+            if (activity?.isChangingConfigurations != true) vm.close()
         }
     }
     BackHandler(onBack = close)
@@ -95,13 +99,18 @@ internal fun rememberAudioDisplayState(player: LibraryAudioController): State<Li
         state.error?.let { error -> Text(error, color = MaterialTheme.colorScheme.error); TextButton(onClick = { player.open(asset.id) }) { Text("Retry playback") } }
     }
     val details: @Composable () -> Unit = {
-        AudioWaveformView(vm.waveform, state, markers, timeline, ::viewport, player::seek, { a, b -> player.range(a, b) })
+        if (!standalone || !hideReferenceWaveform)
+            AudioWaveformView(vm.waveform, state, markers, timeline, ::viewport, player::seek, { a, b -> player.range(a, b) })
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(audioTimestamp(timeline.timeAt(0f)), style = MaterialTheme.typography.bodySmall)
             Text(audioTimestamp(timeline.timeAt(1f)), style = MaterialTheme.typography.bodySmall)
         }
         if (vm.waveform == null && vm.waveformError == null) Text("Analyzing waveform…", style = MaterialTheme.typography.bodySmall)
         vm.waveformError?.let { Text(it); TextButton(onClick = vm::retryWaveform) { Text("Retry waveform") } }
+        if (standalone) TextButton(onClick = { loopExpanded = !loopExpanded }) {
+            Text(if (loopExpanded) "Collapse loop & zoom" else "Loop & zoom")
+        }
+        if (!standalone || loopExpanded) {
         AudioZoomControls(timeline, state.positionMs, duration, ::viewport)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             OutlinedButton(onClick = { player.range(state.positionMs, state.bMs) }, enabled = state.positionMs < state.bMs) { Text("Set A here") }
@@ -110,6 +119,7 @@ internal fun rememberAudioDisplayState(player: LibraryAudioController): State<Li
         }
         Row { Checkbox(state.repeatRange, { player.repeatRange(it) }, Modifier.testTag("audio-repeat-range")); Text("Repeat A–B", Modifier.padding(top = 12.dp)) }
         if (!standalone) Row { Checkbox(state.repeatFile, { player.repeatFile(it) }); Text("Repeat whole file", Modifier.padding(top = 12.dp)) }
+        }
     }
     val annotationControls: @Composable () -> Unit = {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -144,36 +154,36 @@ internal fun rememberAudioDisplayState(player: LibraryAudioController): State<Li
     }
     if (onChangeAudio != null) {
         val pianoHeight = if (compactHeight) 104.dp else 144.dp
-        LazyColumn(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 12.dp)
-            .testTag("standalone-transcribe"), verticalArrangement = Arrangement.spacedBy(4.dp),
-            contentPadding = PaddingValues(bottom = 16.dp)) {
-            item {
-                TextButton(onClick = close, modifier = Modifier.heightIn(min = 48.dp).testTag("audio-close")) {
-                    Text("Back to Practice Now")
+        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 12.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                TextButton(onClick = close, enabled = !workspaceBusy, modifier = Modifier.testTag("audio-close")) { Text("Back") }
+                PageHeading("Transcribe", style = MaterialTheme.typography.titleLarge)
+            }
+            stopwatch?.invoke()
+            LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("standalone-transcribe"),
+                verticalArrangement = Arrangement.spacedBy(4.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
+                item {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text(asset.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 2)
+                        TextButton(onClick = onChangeAudio, enabled = !workspaceBusy) { Text("Change") }
+                    }
+                    details()
+                    transport()
+                    workspaceControls?.invoke()
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick = { pianoExpanded = !pianoExpanded }, modifier = Modifier.testTag("transcribe-piano")) { Text("Piano") }
+                        TextButton(onClick = { markersExpanded = !markersExpanded }, modifier = Modifier.testTag("transcribe-markers")) {
+                            Text("Markers & sections (${markers.size})")
+                        }
+                        if (onRecordReference != null) TextButton(onClick = { player.pause(); onRecordReference() }, enabled = !workspaceBusy) { Text("Record Reference") }
+                    }
+                    if (pianoExpanded) EmbeddedReferencePiano(player, pianoHeight)
+                    if (markersExpanded) { annotationControls(); if (markers.isEmpty()) noMarkers() }
                 }
-                PageHeading(asset.title, style = MaterialTheme.typography.titleMedium)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = onChangeAudio, modifier = Modifier.heightIn(min = 48.dp)) { Text("Change Audio") }
-                    if (onRecordReference != null) TextButton(onClick = { player.pause(); onRecordReference() },
-                        modifier = Modifier.heightIn(min = 48.dp)) { Text("Record Reference") }
-                }
-                transport()
-                if (compactHeight) Text("A ${audioTimestamp(state.aMs)} · B ${audioTimestamp(state.bMs)}",
-                    style = MaterialTheme.typography.bodySmall)
-                stopwatch?.invoke()
-                details()
+                if (markersExpanded) items(markers, key = { it.id }) { markerRow(it) }
             }
-            item {
-                OutlinedSelectionChip(pianoExpanded, { pianoExpanded = !pianoExpanded },
-                    modifier = Modifier.testTag("transcribe-piano"), label = { Text("Reference Piano") })
-                if (pianoExpanded) EmbeddedReferencePiano(player, pianoHeight)
-            }
-            item {
-                Text("Master Markers — shared with Blocks", style = MaterialTheme.typography.titleMedium)
-                annotationControls()
-                if (markers.isEmpty()) noMarkers()
-            }
-            items(markers, key = { it.id }) { markerRow(it) }
+            HorizontalDivider()
+            recordingControls?.invoke()
         }
     } else {
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 8.dp)) {

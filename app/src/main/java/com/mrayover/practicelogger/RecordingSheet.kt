@@ -381,7 +381,7 @@ fun takeTitle(take: BlockTake): String = take.label.ifBlank { "Take " + sessionD
                         }
                     }
                 } else if (inline && review != null) {
-                    ReviewRecordingScrubber(vm)
+                    // Loop review in a regular Block stays compact.
                     Row(Modifier.fillMaxWidth().testTag("phrase-primary-actions"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = vm::saveReview, enabled = !vm.busy,
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("review-save")) { Text("Keep") }
@@ -494,7 +494,7 @@ fun takeTitle(take: BlockTake): String = take.label.ifBlank { "Take " + sessionD
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp, androidx.compose.ui.Alignment.End)) { actions() }
         } else Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)) { selector(Modifier.weight(1f)); actions() }
-        RecordingScrubber(selected, type, vm, enabled && !vm.recording)
+        // Compact practice rows intentionally omit waveform analysis and display.
     }
 }
 

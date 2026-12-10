@@ -378,7 +378,7 @@ private fun BlockReady(bundle: SessionBundle, current: Placement, vm: PracticeVi
             }
         }
         if (!transcribing && recordings.reviewTake?.kind == TakeKind.FREE && !reviewCollapsed) PracticeScrollPanel(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp), tag = "practice-review-content") {
-            TakeReviewControls(recordings, vm::stopClick)
+            TakeReviewControls(recordings, vm::stopClick, showWaveform = false)
         }
         if (!transcribing && !editingInShortPanel) PracticeScrollPanel(Modifier.fillMaxWidth().heightIn(max = transportMaxHeight),
             state = transportScroll, tag = "practice-transport", reserveScrollbarSpace = false) {

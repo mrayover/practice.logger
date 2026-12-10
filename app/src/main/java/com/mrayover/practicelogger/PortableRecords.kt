@@ -109,7 +109,7 @@ private const val COMPLETION_TABLE = "block_completions"
 private const val BLOCK_REFLECTION_TABLE = "block_reflections"
 private const val SESSION_REFLECTION_TABLE = "session_reflections"
 private const val SPEND_TABLE = "earned_block_spends"
-internal const val PORTABLE_VERSION = 16
+internal const val PORTABLE_VERSION = 17
 private val portableTablesV2 = portableTablesV1 + PortableTable(OVERLAY_TABLE,
     "id blockId reference page:i type left:f top:f right:f bottom:f appearance:i drawOrder:i")
 private val portableTablesV3 = portableTablesV2 + listOf(
@@ -165,8 +165,10 @@ private val portableTablesV15 = portableTablesV14.map { table ->
     else table
 } + PortableTable(SPEND_TABLE, "placementId consumptionId spentAt:l")
 
-internal val portableTables = portableTablesV15 + PortableTable("library_visual_overlays",
+private val portableTablesV16 = portableTablesV15 + PortableTable("library_visual_overlays",
     "id mediaId page:i type left:f top:f right:f bottom:f appearance:i drawOrder:i")
+
+internal val portableTables = portableTablesV16 + PortableTable("transcribe_recordings", "takeId activityId")
 
 internal fun portableTargetEmpty(sql: SupportSQLiteDatabase): Boolean = portableTables.all { table ->
     sql.query("SELECT 1 FROM ${table.name} LIMIT 1").use { !it.moveToFirst() }
@@ -188,6 +190,7 @@ internal class PortableRecords(val payload: JSONObject, private val version: Int
         13 -> portableTablesV13
         14 -> portableTablesV14
         15 -> portableTablesV15
+        16 -> portableTablesV16
         PORTABLE_VERSION -> portableTables
         else -> error("Unsupported portable backup version.")
     }
@@ -204,7 +207,7 @@ internal class PortableRecords(val payload: JSONObject, private val version: Int
         when (table) {
             OVERLAY_TABLE, PRIMARY_TABLE, SNAPSHOT_TABLE, WEEK_TABLE,
             COMPLETION_TABLE, BLOCK_REFLECTION_TABLE, SESSION_REFLECTION_TABLE, INSPIRATION_STORE,
-            "learning_observations", "guidance_events", "weekly_practice_targets", "playground_layouts", SPEND_TABLE, "library_visual_overlays" -> rows[table].orEmpty()
+            "learning_observations", "guidance_events", "weekly_practice_targets", "playground_layouts", SPEND_TABLE, "library_visual_overlays", "transcribe_recordings" -> rows[table].orEmpty()
             else -> rows.getValue(table)
         }
     private val learningOrder: List<String>
@@ -446,6 +449,15 @@ internal class PortableRecords(val payload: JSONObject, private val version: Int
             require(ordered.groupBy { it.first to it.second }.values.all { group ->
                 group.map { it.third }.sorted() == group.indices.toList()
             }) { "Reference positions must be unique, nonnegative and dense." }
+        }
+        val activities = this["transcribe_activities"].map { it.getString("id") }.toSet()
+        val takesById = this["takes"].associateBy { it.getString("id") }
+        val recordingLinks = this["transcribe_recordings"]
+        require(recordingLinks.map { it.getString("takeId") }.distinct().size == recordingLinks.size)
+        for (link in recordingLinks) {
+            require(link.getString("activityId") in activities) { "Missing Transcribe activity." }
+            val take = requireNotNull(takesById[link.getString("takeId")]) { "Missing Transcribe recording." }
+            require(take.isNull("blockId") && take.getString("mode") == "FREE") { "Invalid Transcribe recording ownership." }
         }
         var unfinished = 0
         for (row in this["transcribe_activities"]) {

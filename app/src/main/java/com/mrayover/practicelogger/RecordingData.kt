@@ -65,7 +65,7 @@ val FREE_RECORDING_MIGRATION_5_6 = object : Migration(5, 6) {
     }
 }
 
-data class PendingTake(val id: String, val blockId: String?, val createdAt: Long, val file: File, val phrase: PhraseSpec? = null, val imported: ImportedAudioInfo? = null)
+data class PendingTake(val id: String, val blockId: String?, val createdAt: Long, val file: File, val phrase: PhraseSpec? = null, val imported: ImportedAudioInfo? = null, val transcribeActivityId: String? = null)
 
 /** Only generated UUID names are ever resolved inside this private directory. No user paths. */
 class TakeRepository(private val db: BlockDatabase, private val directory: File,
@@ -122,7 +122,13 @@ class TakeRepository(private val db: BlockDatabase, private val directory: File,
         check(!target.exists() && pending.file.renameTo(target)) { "Could not finish the recording file." }
         val take = inspected.copy(fileName = target.name)
         try {
-            db.withTransaction { take.blockId?.let { checkNotNull(db.blocks().find(it)) }; dao.insert(take) }
+            db.withTransaction { take.blockId?.let { checkNotNull(db.blocks().find(it)) }; dao.insert(take)
+                pending.transcribeActivityId?.let { id ->
+                    check(take.blockId == null && take.mode == "FREE")
+                    checkNotNull(db.transcribeActivities().find(id))
+                    db.transcribeRecordings().insert(TranscribeRecording(take.id, id))
+                }
+            }
         } catch (failure: Exception) {
             // Keep failed transactions reviewable; never remove bytes referenced by a saved row.
             if (dao.find(take.id) == null) check(target.renameTo(pending.file)) { "Could not recover temporary audio after failed save." }

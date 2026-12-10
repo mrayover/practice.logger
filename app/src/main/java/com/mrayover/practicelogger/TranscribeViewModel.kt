@@ -30,6 +30,7 @@ class TranscribeViewModel(application: Application) : AndroidViewModel(applicati
     private var contextVersion = 0
 
     val goalId get() = if (hasActivity) draft?.goalId else selectedGoalId
+    val activityId get() = draft?.id
     val hasActivity get() = draft != null
     val finishing get() = completionTime != null
     var ready by mutableStateOf(false); private set
@@ -110,6 +111,23 @@ class TranscribeViewModel(application: Application) : AndroidViewModel(applicati
             draft = current.copy(audioId = id)
             checkpoint()
         }
+    }
+
+    fun withRecordingActivity(onReady: (String) -> Unit) = command {
+        if (!ready || finishing) return@command
+        if (draft == null) {
+            val created = TranscribeActivity(UUID.randomUUID().toString(), System.currentTimeMillis(),
+                goalId = selectedGoalId, audioId = audioId)
+            draft = db.withTransaction {
+                dao.unfinished() ?: created.copy(audioId = created.audioId?.takeIf {
+                    db.media().find(it)?.category == "AUDIO"
+                }).also { dao.insert(it) }
+            }
+            committedMs = checkNotNull(draft).activeMs
+            clock = ToolClock(committedMs, SystemClock::elapsedRealtime)
+            elapsedMs = committedMs
+        }
+        onReady(checkNotNull(draft).id)
     }
 
     fun start() {
