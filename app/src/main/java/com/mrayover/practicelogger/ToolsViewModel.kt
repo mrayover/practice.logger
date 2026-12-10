@@ -25,7 +25,7 @@ class ToolsViewModel(app: Application) : AndroidViewModel(app) {
     private val audioPreferences = AudioPreferences(app)
     var metronomeConfig by mutableStateOf(audioPreferences.applyTo(MetronomeConfig())); private set
     var metronomePulse by mutableStateOf(MetronomePulse()); private set
-    private val click = MetronomeAudio(app, { metronomePulse = it }) { error -> clicking = false; message = error }
+    private val click = MetronomeAudio(app, { metronomePulse = it }) { error -> releaseCompanionOutput(); clicking = false; message = error }
     private val stopObservingAudio = audioPreferences.observe {
         metronomeConfig = audioPreferences.applyTo(metronomeConfig); click.configure(metronomeConfig)
     }
@@ -53,10 +53,30 @@ class ToolsViewModel(app: Application) : AndroidViewModel(app) {
     fun setForeground(value: Boolean) { foreground = value; if (!value) stopAll() }
     fun changeBpm(delta: Int) { applyMetronomeBpm((bpm + delta).coerceIn(30,300)) }
     fun applyMetronomeBpm(value: Int) { require(value in 30..300); bpm = value; click.changeTempo(value) }
+    private var companion: LibraryAudioController? = null
+    private var outputHeld = false
+    private fun releaseCompanionOutput() {
+        if (outputHeld) { outputHeld = false; companion?.releaseCompanionOutput() }
+    }
+    private fun stopClickOutput() { click.stop(); clicking = false; releaseCompanionOutput() }
+    internal fun bindTranscribeOutput(player: LibraryAudioController): () -> Unit {
+        companion = player
+        val unregister = player.registerCompanion(::stopClickOutput)
+        val focus = player.onFocusInterrupted(::stopClickOutput)
+        return { stopClickOutput(); unregister(); focus(); companion = null }
+    }
     fun toggleClick() {
         message = null
-        if (clicking) { click.stop(); clicking = false }
-        else if (foreground && screen == "metronome") clicking = click.start(bpm)
+        if (clicking) stopClickOutput()
+        else if (foreground && screen == "metronome") {
+            val shared = companion
+            if (shared != null) {
+                if (!shared.acquireCompanionOutput()) { message = "Audio output is in use. Try again."; return }
+                outputHeld = true
+            }
+            clicking = click.start(bpm, requestFocus = shared == null)
+            if (!clicking) releaseCompanionOutput()
+        }
     }
     fun toggleTuner() {
         message = null
@@ -93,7 +113,7 @@ class ToolsViewModel(app: Application) : AndroidViewModel(app) {
     internal fun completionFramesWritten() = click.completionFramesWritten
     internal var completionSignals = 0; private set
     private fun stopAll() {
-        click.stop(); clicking = false; tuner.stop(); listening = false; pitch = null
+        stopClickOutput(); tuner.stop(); listening = false; pitch = null
         stopwatch.pause(); countdown.pause(); updateClocks()
     }
     override fun onCleared() { stopObservingAudio(); stopAll() }

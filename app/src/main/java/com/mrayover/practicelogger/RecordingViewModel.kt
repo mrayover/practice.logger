@@ -485,6 +485,14 @@ class RecordingViewModel(application: Application) : AndroidViewModel(applicatio
             finally { busy = false }
         }
     }
+    private var companionPlayback: LibraryAudioController? = null
+    private var companionPlaybackHeld = false
+    internal fun bindTranscribeOutput(player: LibraryAudioController): () -> Unit {
+        companionPlayback = player
+        val unregister = player.registerCompanion(::stopPlayback)
+        val focus = player.onFocusInterrupted(::stopPlayback)
+        return { stopPlayback(); unregister(); focus(); companionPlayback = null }
+    }
     fun play(take: BlockTake) = work {
         if (reviewTake != null && reviewTake?.id != take.id) return@work
         val reviewing = reviewTake != null
@@ -501,9 +509,11 @@ class RecordingViewModel(application: Application) : AndroidViewModel(applicatio
         } else null
         if (!foregroundActive || !recordingScreenOpen || visibleBlockId != take.blockId || generation != audioGeneration ||
             (reviewing && !ownsReview(take))) return@work
-        if (manager.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
-            message = "Audio output is in use. Try playback again."; return@work
-        }
+        val sharedOutput = companionPlayback
+        val acquired = if (sharedOutput != null) sharedOutput.acquireCompanionOutput()
+            else manager.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        if (!acquired) { message = "Audio output is in use. Try playback again."; return@work }
+        companionPlaybackHeld = sharedOutput != null
         try {
             if (samples != null) {
                 loopTrack = phraseTrack(samples, true)
@@ -539,7 +549,11 @@ class RecordingViewModel(application: Application) : AndroidViewModel(applicatio
         val loop = loopTrack; loopTrack = null
         runCatching { loop?.pause(); loop?.flush(); loop?.release() }
         val audio = player; player = null; playingId = null; preparingId = null
-        runCatching { audio?.release() }; runCatching { manager.abandonAudioFocusRequest(focus) }
+        runCatching { audio?.release() }
+        if (companionPlaybackHeld) {
+            companionPlaybackHeld = false
+            companionPlayback?.releaseCompanionOutput()
+        } else runCatching { manager.abandonAudioFocusRequest(focus) }
     }
     internal fun importedRepeatActive(): Boolean = player?.let { it.isLooping && it.isPlaying } == true
     internal fun importedPlaybackPosition(): Int = runCatching { player?.currentPosition ?: 0 }.getOrDefault(0)

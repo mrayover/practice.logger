@@ -34,15 +34,18 @@ internal fun StandaloneTranscribeScreen(
     DisposableEffect(lifecycle, recorder, click) {
         recorder.enterBlock(null)
         click.enter("metronome")
+        val unbindClick = click.bindTranscribeOutput(audio.controller)
+        val unbindRecorder = recorder.bindTranscribeOutput(audio.controller)
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) { recorder.setForeground(true); click.setForeground(true) }
+            if (event == Lifecycle.Event.ON_RESUME) { recorder.setForeground(true); click.setForeground(true); audio.controller.setForeground(true) }
             if (event == Lifecycle.Event.ON_PAUSE) { recorder.setForeground(false); click.setForeground(false) }
         }
         lifecycle.addObserver(observer)
         val foreground = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
-        recorder.setForeground(foreground); click.setForeground(foreground)
+        recorder.setForeground(foreground); click.setForeground(foreground); audio.controller.setForeground(foreground)
         onDispose {
             lifecycle.removeObserver(observer)
+            unbindClick(); unbindRecorder()
             recorder.setForeground(false); click.setForeground(false)
             if (activity?.isChangingConfigurations != true) { recorder.leaveBlock(); click.leave() }
         }

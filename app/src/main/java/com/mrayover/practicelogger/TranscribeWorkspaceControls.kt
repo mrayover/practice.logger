@@ -69,7 +69,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
             }
         } else if (vm.reviewTake != null) {
             Column(Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState())) {
-                TakeReviewControls(vm, reference::pauseForOtherOutput, showWaveform = true)
+                TakeReviewControls(vm, reference::pause, showWaveform = true)
             }
         } else {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -83,7 +83,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
                     modifier = Modifier.testTag("transcribe-record-start")) { Text("Free Record") }
                 val playing = selected != null && (vm.playingId == selected.id || vm.preparingId == selected.id)
                 TextButton(onClick = {
-                    if (playing) vm.stopPlayback() else selected?.let { reference.pauseForOtherOutput(); vm.play(it) }
+                    if (playing) vm.stopPlayback() else selected?.let { reference.pause(); vm.play(it) }
                 }, enabled = selected != null && !vm.busy, modifier = Modifier.testTag("transcribe-latest-take")) {
                     Text(if (playing) "Stop take" else "Latest take")
                 }
@@ -92,12 +92,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
                 }
             }
             if (history) Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
-                RecordingScrubber(selected, "transcribe", vm, !vm.busy)
+                RecordingScrubber(selected, "transcribe", vm, !vm.busy, bindSelection = false)
                 takes.forEach { take ->
                     TextButton(onClick = {
                         selectedId = take.id
                         vm.bindScrubber("transcribe", take.id)
-                        reference.pauseForOtherOutput()
+                        reference.pause()
                         vm.play(take)
                     }, enabled = !vm.busy, modifier = Modifier.fillMaxWidth()) {
                         Text("${takeTitle(take)} · ${practiceTime(take.durationMs)}")

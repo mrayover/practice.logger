@@ -446,6 +446,14 @@ fun takeTitle(take: BlockTake): String = take.label.ifBlank { "Take " + sessionD
 @Composable fun CompactRecordingControls(blockId: String, takes: List<BlockTake>, freeTake: BlockTake?, loopTake: BlockTake?,
     vm: RecordingViewModel, onBeforePlayback: () -> Unit, onLoopSetup: () -> Unit, onSelectType: (Boolean) -> Unit) {
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission(), vm::permissionResult)
+    if (vm.recording) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Recording · ${practiceTime(vm.elapsedMs)}", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+            Button(onClick = { vm.finishCapture() }, enabled = !vm.busy,
+                modifier = Modifier.testTag("practice-recording-stop")) { Text(if (vm.phrasing) "Cancel" else "Stop") }
+        }
+        return
+    }
     val action = MaterialTheme.colorScheme.primary
     val colors = PracticeTheme.colors
     listOf(false, true).forEach { loop ->

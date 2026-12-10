@@ -126,12 +126,12 @@ internal class MetronomeAudio(private val context: Context, private val pulseCha
 
     fun changeTempo(bpm: Int) { require(bpm in 30..300); tempo = bpm }
 
-    fun start(bpm: Int): Boolean {
+    fun start(bpm: Int, requestFocus: Boolean = true): Boolean {
         stop()
         changeTempo(bpm)
         clickEnabled = true
         sampleFramesWritten = 0; nonZeroClickFramesWritten = 0
-        return startOutput(requestFocus = true)
+        return startOutput(requestFocus = requestFocus)
     }
 
     private fun startOutput(requestFocus: Boolean): Boolean {
