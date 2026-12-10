@@ -1,3 +1,3 @@
-# PDF Focus Mode - signed build 181 delivered
+# Transcribe workspace - signed build 182 delivered
 
-[CURRENT_STATE.md](CURRENT_STATE.md) records the signed APK/ZIP, checksums, verified source, automated-check limits and local Git state. Install over the current app and use the [phone checklist](dist/practice.logger-0.62.0-b181-08ceef3/PHONE_CHECKLIST.txt). The exact next task is phone acceptance of PDF Focus; no further increment or F1 is assigned.
+See [CURRENT_STATE.md](CURRENT_STATE.md) for the APK/ZIP, source, checksums and verification limits. Install over the existing app without clearing data. The exact next task is owner interface review using the phone checklist, especially saved-marker visibility. Twelve focused host tests and compilation/lint passed; the native workflow failed at its marker visibility assertion and did not reach the later Block checks. Owner requested delivery priority; do not start more testing or features without assignment. Full Transcribe Block types and Timed/Free handling remain deferred.

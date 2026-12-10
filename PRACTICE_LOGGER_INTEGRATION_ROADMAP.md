@@ -3,7 +3,7 @@
 **Date:** 2026-12-04 (Pacific/Honolulu).
 **Repository / working branch:** `mrayover/practice.logger` / `block-ux-stage1`.
 **Reviewed published HEAD:** `8dc63cb67da98e75ea26b207980f5d989fbfdbcc`.
-**Latest documented signed application:** 0.61.3 / build 180, source `093d6161029bc6e84884b2fa72fd6360eededac3`. Room 30, complete ZIP 15. See [CURRENT_STATE.md](CURRENT_STATE.md) for actual delivery and outstanding physical acceptance, including scanner checks. Reinspect the live branch, local changes, and current release before each task.
+**Baseline for the December 9 workspace assignment:** signed 0.62.0 / build 181, application source `08ceef38b1fbb08f63498b2327c63edeb7415a6c`. Room 31, complete ZIP 16. See [CURRENT_STATE.md](CURRENT_STATE.md) for actual delivery and outstanding physical acceptance, including scanner checks. Reinspect the live branch, local changes, and current release before each task.
 
 ## Authority and intent
 
@@ -130,4 +130,4 @@ Ordinary assignments deliver a scoped implementation, targeted tests, signed ins
 
 Documentation-only work verifies references and commit publication; no APK, compilation or emulator run is needed. This roadmap does not change CURRENT_STATE.md or imply new phone acceptance.
 
-**Next recommended assignment:** I1A, a bounded review and refinement of the existing Block workspace and direct Transcribe access, coordinated with the owner's usability list. I1B can be assigned first if the visual workflow is more urgent. I1D is a separately assignable early timing increment; do not defer the basic Timed/Free choice until the Study Pack work. Confirm the build 180 scanner behavior during normal phone use; outstanding verification is not erased. Stop after the assigned increment.
+**Next action:** owner review of the delivered Transcribe workspace and compact Block recording candidate. See CURRENT_STATE.md for the saved-marker native verification limitation. Full selectable Transcribe Block routing follows after interface approval. I1B can be assigned first if the visual workflow is more urgent. I1D is a separately assignable early timing increment; do not defer the basic Timed/Free choice until the Study Pack work. Confirm the build 180 scanner behavior during normal phone use; outstanding verification is not erased. Stop after the assigned increment.

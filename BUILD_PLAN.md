@@ -1,6 +1,10 @@
-# PDF Focus Mode candidate
+# Transcribe workspace refinement
 
-PDFs in Block references and the Library share a full-screen reading and marking surface. Annotate exposes tools immediately; completed edits save inside Focus. Practice reuses its existing timer/metronome, with compact collapsible controls and pinned active capture/review actions. Block and Library markings retain independent ownership. Room31/complete ZIP16, frozen ZIP1–15 readers, unchanged JSON7. [Behavior](docs/PDF_FOCUS_MODE.md) · [Actual verification and delivery blocker](CURRENT_STATE.md).
+The assigned workspace refinement adds compact metronome and personal Free Record/history to dedicated Transcribe and removes regular Block waveforms. [Behavior and ownership](docs/TRANSCRIBE_WORKSPACE.md) · [Actual verification and delivery](CURRENT_STATE.md). PDF Focus remains preserved. Full Transcribe Block types and Timed/Free handling follow separately.
+
+# PDF Focus Mode
+
+PDFs in Block references and the Library have a full-screen reading and marking surface. Annotate exposes the existing tools immediately; each completed edit saves without leaving the document. Active practice keeps the same timer and metronome, with compact collapsible click controls. Block and Library markings have independent ownership. [Behavior and storage](docs/PDF_FOCUS_MODE.md) · [Verification and delivery](CURRENT_STATE.md).
 
 > **December 4, 2026 — forward roadmap:** See [Integrated Musician's Workspace and Study Packs](PRACTICE_LOGGER_INTEGRATION_ROADMAP.md) for remaining practice.logger development, including Block/Transcribe/visual refinements, live Composer accompaniment and C7 recovery, Chord Notepad, portable .pl Study Packs, adaptive courses and the separate Homestead integration boundary. It supersedes earlier remaining-feature sequencing and isolated-Composer restrictions only where explicitly extended. Existing delivery history and data/verification policies remain; each implementation increment and F1 require separate owner authorization.
 

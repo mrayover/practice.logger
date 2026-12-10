@@ -1,4 +1,18 @@
-# Current state - PDF Focus Mode signed candidate
+# Current state - Transcribe workspace signed candidate
+
+December 10, 2026 (America/Los_Angeles). Delivered **0.63.0 / build 182**, application source **139e257a82ef0fd10010695bfe9d38a294e9cd9a** on **block-ux-stage1**. Transcribe has a waveform-led reference workspace, expandable loop/zoom, markers/sections and piano, compact shared metronome, independent Free Record, explicit temporary-take review and activity-linked personal recording history. Regular Block recording/review omits waveforms and keeps one pinned Stop row. PDF Focus source and markings remain preserved. Room **32**, Complete ZIP **17**, unchanged JSON **7**. [Behavior and ownership](docs/TRANSCRIBE_WORKSPACE.md).
+
+**Local delivery.** [APK](dist/practice.logger-0.63.0-b182-139e257/practice.logger-0.63.0-b182-139e257.apk) · [ZIP](dist/practice.logger-0.63.0-b182-139e257.zip) · [Phone checklist](dist/practice.logger-0.63.0-b182-139e257/PHONE_CHECKLIST.txt). Install over the existing permanent-key app without uninstalling or clearing data. APK SHA-256: aa3029265b4a150fc8cacc0ec4f5a1c7f6180f6c248b8d515ef987d189842b23. ZIP SHA-256: 078737b1e6e4d5a70b41c93d1de26ce9f1994df73011be5849d3f664de7dea53. Package/version, pinned permanent certificate, v2/v3/v4 signatures, all 560 unsigned APK payload entries and all five ZIP members verified. All 837 earlier APK/ZIP files retained their sizes and modification times.
+
+**Actual verification.** Final-source release/debug/Android-test assembly, vital release lint and **12 focused host tests** passed in [48470548764](https://github.com/mrayover/practice.logger/actions/runs/48470548764). The tests cover recording/activity association, failed-save retry preservation, Room 31→32, frozen ZIP 16 reading and ZIP 17 validation, existing Transcribe accounting and PDF marking persistence/geometry. Native testing passed its assertions for reference playback, speed/range, simultaneous metronome and capture, temporary review, saved activity take association, latest-take playback and reference state through recreation, then **failed** at the saved-marker visibility assertion (TranscribeWorkspaceTest.kt:89). Neither native run is a pass; the later ordinary-Block steps were not reached. The preceding source fbcd87b run [48469832207](https://github.com/mrayover/practice.logger/actions/runs/48469832207) failed at the same assertion. No phone acceptance or broad regression is claimed. Owner prioritized APK delivery at 4% remaining usage; no further test campaign was started.
+
+**Git and environment.** Source is published at 139e257; generated schema 32 and delivery/roadmap records are published separately. Local Git metadata remains d4c51aa and the existing local source/artwork edits remain uncommitted in the Windows index. The 19 changed source/workflow/test files matched the published source before signing. Shell networking/DNS remains unavailable; Chrome downloaded the checksummed CI artifact. Signing used the existing permanent key. No playground.lab changes.
+
+**Exact next task.** Install build 182 over the phone app and review the Transcribe interface, especially saved-marker visibility, reference/take state, compact Block recording and PDF Focus. Native acceptance remains incomplete. Full selectable Transcribe Block types and Timed/Free integration remain deferred until interface approval.
+
+---
+
+# Previous delivery - PDF Focus Mode signed candidate
 
 December 9, 2026 (America/Los_Angeles). Delivered **0.62.0 / build 181** from application source `08ceef38b1fbb08f63498b2327c63edeb7415a6c` on `block-ux-stage1`. Full-screen PDF viewing and editable markings are available in Blocks and Library, with the existing practice metronome and pinned capture actions. Room 31 / Complete ZIP 16 / JSON 7. [Behavior](docs/PDF_FOCUS_MODE.md).
 
