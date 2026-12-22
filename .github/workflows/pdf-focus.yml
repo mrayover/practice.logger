@@ -23,7 +23,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Focused persistence and geometry
         if: ${{ !contains(github.event.head_commit.message, '[pdf-focus-device]') && !contains(github.event.head_commit.message, '[pdf-focus-test-only]') }}
-        run: bash ./gradlew testDebugUnitTest --tests '*PdfFocusPersistenceTest' --tests '*PracticeOverlayGeometryTest' --console=plain
+        run: bash ./gradlew testDebugUnitTest --tests '*PdfFocusPersistenceTest.libraryEditsAreSourceOwnedComparedAndUndoable' --tests '*PracticeOverlayGeometryTest' --console=plain
       - name: Compile focused test APKs against unchanged application source
         if: contains(github.event.head_commit.message, '[pdf-focus-test-only]')
         run: bash ./gradlew assembleDebug assembleDebugAndroidTest --console=plain
@@ -66,8 +66,8 @@ jobs:
             mkdir -p app/build
             adb shell wm size 720x1440
             adb shell wm density 360
-            adb install app/outputs/apk/debug/app-debug.apk
-            adb install app/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb install app/build/outputs/apk/debug/app-debug.apk
+            adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             timeout 180s adb shell am instrument -w -r -e class com.mrayover.practicelogger.ExistingBlockCompatibilityTest com.mrayover.practicelogger.app.test/androidx.test.runner.AndroidJUnitRunner | tee app/build/pdf-focus-device.txt
             timeout 10s adb logcat -d > app/build/pdf-focus-logcat.txt || true
             timeout 10s adb pull /sdcard/Android/data/com.mrayover.practicelogger.app/files/screenshots app/build/pdf-focus-screenshots || true

@@ -116,7 +116,10 @@ class ExistingBlockCompatibilityTest {
         compose.waitUntil(15000) { compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText(label).performClick()
         compose.waitUntil(15000) { compose.onAllNodesWithTag("practice-reference-toggle").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("practice-reference-toggle").performClick()
+        val reference = compose.onNodeWithTag("practice-reference-toggle")
+        if (reference.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.StateDescription] != "Expanded") {
+            reference.performClick()
+        }
         clickIcon(if (pdf) "Open PDF Focus Mode" else "Open image Focus Mode")
         compose.onNodeWithTag(if (pdf) "pdf-focus" else "image-focus").assertIsDisplayed()
         compose.waitUntil(15000) { compose.onAllNodesWithTag("reference-viewer").fetchSemanticsNodes().isNotEmpty() }
