@@ -16,7 +16,7 @@ No Block recreation/resave, original-file conversion, attachment adoption, schem
 
 ---
 
-# Current state — Transcribe integration signed candidate
+# Previous delivery - Transcribe integration signed candidate
 
 December 10, 2026 (America/Los_Angeles). Delivered **0.64.0 / build 183**, application source **6e88fa96c144ad189364db83087dfa611949f1f2** on **block-ux-stage1**. Shared dedicated Transcribe adds compact ordered chord charts and section-specific notes, a permanent piano/recording footer, immutable capture-context snapshots, selectable Practice/Transcribe Blocks and Timed/Free practice through existing accounting. Room **33**, Complete ZIP **18**, JSON **8** (readers 1–8). PDF Focus, previous distributions and existing practice/media ownership are preserved. [Behavior and recovery](docs/TRANSCRIBE_WORKSPACE.md).
 
