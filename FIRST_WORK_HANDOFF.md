@@ -1,4 +1,5 @@
-# Existing Block visual compatibility - build 184 candidate
+# Existing Block visual compatibility - delivered 0.64.1 / build 184
 
-The current assignment fixes missing Focus controls for displayed image references in existing Blocks. Reuse the shared PDF Focus renderer, original attachment and annotation ownership; no migration or manual Block update. See [CURRENT_STATE.md](CURRENT_STATE.md) for exact verification, delivery and next action. Build 183 is the preserved signed baseline until patch packaging completes.
-Exact next task: finish focused verification and permanently signed patch delivery, then stop for owner phone evaluation.
+Existing Block image references now have the same full-screen Focus and annotation surface as PDFs, without recreating or resaving Blocks. Legacy and Library ownership, original bytes and placement snapshots remain intact; no migration. [CURRENT_STATE.md](CURRENT_STATE.md) records the signed APK/ZIP, passed focused checks, provenance and limitations.
+
+Exact next task: install build 184 over the permanent-key phone app and verify the expand icon and saved markings in Pat Martino Activity 3 using the short checklist. No further implementation or testing campaign is assigned.
