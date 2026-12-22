@@ -29,7 +29,7 @@ import kotlinx.coroutines.withContext
 @Composable internal fun PdfReferenceSurface(
     identity: String, workspace: OverlayWorkspace, shapes: List<PracticeOverlay>,
     load: suspend (Int) -> ReferencePage, normalHeight: Dp, fitHeight: Boolean, active: Boolean,
-    focusControls: (@Composable () -> Unit)? = null
+    focusControls: (@Composable () -> Unit)? = null, pdf: Boolean = true
 ) {
     var focus by rememberSaveable(identity) { mutableStateOf(false) }
     var page by rememberSaveable(identity) { mutableIntStateOf(0) }
@@ -42,10 +42,12 @@ import kotlinx.coroutines.withContext
     val currentLoad by rememberUpdatedState(load)
     val currentActive by rememberUpdatedState(active)
     val currentHeight by rememberUpdatedState(normalHeight)
+    val currentPdf by rememberUpdatedState(pdf)
     val body = remember(identity, workspace) { movableContentOf<Boolean> { full ->
+        val kind = if (currentPdf) "PDF" else "image"
         BoxWithConstraints(Modifier.fillMaxWidth().then(if (full) Modifier.fillMaxHeight() else Modifier.height(currentHeight))) {
             val height = maxHeight
-            Column(Modifier.fillMaxSize().testTag(if (full) "pdf-focus" else "pdf-standard")) {
+            Column(Modifier.fillMaxSize().testTag(if (currentPdf) { if (full) "pdf-focus" else "pdf-standard" } else { if (full) "image-focus" else "image-standard" })) {
                 key(page, retry) {
                     var loaded by remember { mutableStateOf<ReferencePage?>(null) }
                     var failed by remember { mutableStateOf(false) }
@@ -63,17 +65,17 @@ import kotlinx.coroutines.withContext
                     Column(Modifier.fillMaxWidth()) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             PdfIcon(if (full) R.drawable.ic_pdf_exit else R.drawable.ic_pdf_expand,
-                                if (full) "Exit PDF Focus Mode" else "Open PDF Focus Mode", !workspace.busy) { focus = !full }
-                            PdfIcon(R.drawable.ic_pdf_previous, "Previous page", page > 0 && !workspace.busy) {
+                                if (full) "Exit $kind Focus Mode" else "Open $kind Focus Mode", !workspace.busy) { focus = !full }
+                            if (currentPdf) PdfIcon(R.drawable.ic_pdf_previous, "Previous page", page > 0 && !workspace.busy) {
                                 workspace.select(null); workspace.peek(false); page--
                             }
-                            Text(if (full) "${page + 1}/${result?.pageCount ?: "…"}" else "Page ${page + 1} of ${result?.pageCount ?: "…"}", Modifier.weight(1f),
+                            Text(if (!currentPdf) "Image" else if (full) "${page + 1}/${result?.pageCount ?: "…"}" else "Page ${page + 1} of ${result?.pageCount ?: "…"}", Modifier.weight(1f),
                                 style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                            PdfIcon(R.drawable.ic_pdf_next, "Next page", result != null && page + 1 < result.pageCount && !workspace.busy) {
+                            if (currentPdf) PdfIcon(R.drawable.ic_pdf_next, "Next page", result != null && page + 1 < result.pageCount && !workspace.busy) {
                                 workspace.select(null); workspace.peek(false); page++
                             }
-                            PdfIcon(R.drawable.ic_pdf_reset, "Reset PDF zoom") { reset++ }
-                            PdfIcon(R.drawable.ic_pdf_edit, if (workspace.editing) "View PDF" else "Annotate PDF",
+                            PdfIcon(R.drawable.ic_pdf_reset, "Reset $kind zoom") { reset++ }
+                            PdfIcon(R.drawable.ic_pdf_edit, if (workspace.editing) "View $kind" else "Annotate $kind",
                                 currentActive && !workspace.busy) {
                                 if (workspace.editing) workspace.endEdit()
                                 else { workspace.visible = true; workspace.editing = true }
@@ -91,7 +93,7 @@ import kotlinx.coroutines.withContext
                             failed -> Column { Text("Reference is missing or unreadable."); TextButton(onClick = { retry++ }) { Text("Retry reference") } }
                             result == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                             else -> pageStates.SaveableStateProvider(page) {
-                                ZoomableReference(result.bitmap, 0.dp, true, maxHeight, true,
+                                ZoomableReference(result.bitmap, 0.dp, currentPdf, maxHeight, true,
                                     resetKey = reset, overlayEditing = currentActive && workspace.editing) { transform ->
                                     OverlayLayer(workspace, transform, pageShapes, page, result.pageCount, currentActive)
                                 }

@@ -1,3 +1,6 @@
+# Existing Block visual compatibility - build 184 candidate
+
+The current assignment fixes missing Focus controls for displayed image references in existing Blocks. Reuse the shared PDF Focus renderer, original attachment and annotation ownership; no migration or manual Block update. See [CURRENT_STATE.md](CURRENT_STATE.md) for exact verification, delivery and next action. Build 183 is the preserved signed baseline until patch packaging completes.
 # Transcribe integration and Chord Notepad
 
 Transcribe provides a compact reference player, section-specific chord charts and notes, permanent piano and Free Record footer. Create a Practice or Transcribe Block and choose Timed or Free practice; both use the existing session and reward accounting. Tap the standalone timer to change its timing mode before starting. [Behavior and recovery](docs/TRANSCRIBE_WORKSPACE.md) · [Actual build and verification](CURRENT_STATE.md).

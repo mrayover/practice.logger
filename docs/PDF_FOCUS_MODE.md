@@ -9,3 +9,6 @@ During Block practice, Focus receives a small composable control slot from Focus
 Block markings remain tied to the exact Block/reference. Library PDFs now have independent Library-original-owned markings; neither set is inferred/copied into the other. Both use PracticeOverlay and OverlayWorkspace behavior. Room 31 adds only library_visual_overlays through explicit 30→31 migration, with a restrictive original foreign key. Confirmed Library deletion removes its markings inside the existing protected deletion transaction, rolling back if the original is still referenced. Complete ZIP 16 carries Library markings, validates source/page/shape/order/capacity, restores originals once, and keeps frozen ZIP 1–15 readers. JSON 7 remains unchanged and excludes visual content/annotations. Original PDFs are never rewritten.
 
 Verification/delivery and remaining physical checks: [CURRENT_STATE.md](../CURRENT_STATE.md).
+
+
+December 22 compatibility patch: Block-owned and Library-linked image references now use this same Focus surface. Image controls omit PDF paging and keep their own labels. This makes full-screen viewing, immediate annotation tools and practice controls available without editing existing Blocks or altering original files, markings or session snapshots. See CURRENT_STATE for actual verification and delivery.

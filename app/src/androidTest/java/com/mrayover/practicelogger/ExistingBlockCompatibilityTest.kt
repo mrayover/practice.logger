@@ -1,6 +1,7 @@
 package com.mrayover.practicelogger
 
 import android.graphics.pdf.PdfDocument
+import android.graphics.Bitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.ViewModelProvider
@@ -19,6 +20,39 @@ class ExistingBlockCompatibilityTest {
     private val practice get() = ViewModelProvider(compose.activity)[PracticeViewModel::class.java]
 
     @Test fun legacyAndLibraryPdfsRemainAvailableInExistingResumedAndNewPlacements() {
+        val bitmap = Bitmap.createBitmap(300, 400, Bitmap.Config.ARGB_8888)
+        val imageBytes = try {
+            ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        } finally { bitmap.recycle() }
+        val imageBlock = runBlocking { BlockRepository(db).save(null, BlockDraft("Existing image score", "Read the saved score")) }
+        val imageReference = runBlocking { images.repository.import(imageBlock) { imageBytes.inputStream() } }
+        val imageSession = runBlocking { SessionRepository(db).startBlock(imageBlock) }
+        val imagePlacement = runBlocking { db.sessions().find(imageSession)!!.current!! }
+        runBlocking { SessionRepository(db).checkpoint(imageSession, 1234, imagePlacement.id) }
+        openPdf(imageSession, "Resume Block", pdf = false)
+        compose.onNodeWithContentDescription("Next page").assertDoesNotExist()
+        clickIcon("Annotate image")
+        compose.onNodeWithTag("overlay-tool-COVER").performClick()
+        compose.overlayAction("Place Cover in the center")
+        compose.waitUntil(15000) { runBlocking { db.overlays().read(imageBlock, "legacy:${imageReference.fileName}").size == 1 } }
+        val imageMarking = runBlocking { db.overlays().read(imageBlock, "legacy:${imageReference.fileName}").single() }
+        clickIcon("View image")
+        val view = compose.onNodeWithTag("reference-viewer").fetchSemanticsNode().config[
+            androidx.compose.ui.semantics.SemanticsProperties.ContentDescription]
+        clickIcon("Exit image Focus Mode")
+        clickIcon("Open image Focus Mode")
+        assertEquals(view, compose.onNodeWithTag("reference-viewer").fetchSemanticsNode().config[
+            androidx.compose.ui.semantics.SemanticsProperties.ContentDescription])
+        clickIcon("Exit image Focus Mode")
+        compose.runOnIdle { practice.pause() }
+        compose.activityRule.scenario.recreate()
+        openPdf(imageSession, "Resume Block", pdf = false)
+        assertEquals(imageMarking, runBlocking { db.overlays().read(imageBlock, "legacy:${imageReference.fileName}").single() })
+        clickIcon("Exit image Focus Mode")
+        compose.runOnIdle { practice.pause() }
+        assertEquals(imageReference, runBlocking { db.images().find(imageBlock) })
+        assertArrayEquals(imageBytes, File(app.filesDir, "block-images/${imageReference.fileName}").readBytes())
+
         val document = PdfDocument()
         val bytes = try {
             for (number in 1..2) {
@@ -77,14 +111,14 @@ class ExistingBlockCompatibilityTest {
         assertEquals("PENDING", retained.outcome)
     }
 
-    private fun openPdf(session: String, label: String) {
+    private fun openPdf(session: String, label: String, pdf: Boolean = true) {
         compose.runOnIdle { practice.openSession(session) }
         compose.waitUntil(15000) { compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText(label).performClick()
         compose.waitUntil(15000) { compose.onAllNodesWithTag("practice-reference-toggle").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("practice-reference-toggle").performClick()
-        clickIcon("Open PDF Focus Mode")
-        compose.onNodeWithTag("pdf-focus").assertIsDisplayed()
+        clickIcon(if (pdf) "Open PDF Focus Mode" else "Open image Focus Mode")
+        compose.onNodeWithTag(if (pdf) "pdf-focus" else "image-focus").assertIsDisplayed()
         compose.waitUntil(15000) { compose.onAllNodesWithTag("reference-viewer").fetchSemanticsNodes().isNotEmpty() }
     }
     private fun clickIcon(label: String) {
@@ -92,4 +126,3 @@ class ExistingBlockCompatibilityTest {
         compose.onNodeWithContentDescription(label).assertIsDisplayed().performClick()
     }
 }
-

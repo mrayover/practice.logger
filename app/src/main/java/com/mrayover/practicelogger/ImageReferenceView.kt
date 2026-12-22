@@ -55,72 +55,19 @@ import kotlin.coroutines.coroutineContext
 
 @Composable internal fun CollapsibleImageReference(image: BlockVisualReference, vm: ImageReferenceViewModel, edgeToEdge: Boolean = false, viewerMaxHeight: androidx.compose.ui.unit.Dp = 640.dp, embeddedExpanded: Boolean = false, fitAvailableHeight: Boolean = false, active: Boolean = true, focusControls: (@Composable () -> Unit)? = null) {
     val inset = if (edgeToEdge) 16.dp else 0.dp
-    // These states never enter/leave the sheet or touch any practice/audio model.
+    // Reference format changes presentation only; every saved Block shares the same Focus surface.
     var expanded by rememberSaveable(image.identity) { mutableStateOf(false) }
-    var page by rememberSaveable(image.identity) { mutableIntStateOf(0) }
-    var retry by remember(image.identity) { mutableIntStateOf(0) }
-    val pages = rememberSaveableStateHolder()
     val scope = rememberCoroutineScope()
     val workspace = remember(image.blockId, image.identity) { OverlayWorkspace(image, vm, scope) }
     val shapes by remember(image.blockId, image.identity) { vm.overlays.observe(image) }
         .collectAsStateWithLifecycle(emptyList())
-    if (image.mimeType == "application/pdf" && (embeddedExpanded || expanded)) {
-        PdfReferenceSurface(image.identity, workspace, shapes, { vm.loadPage(image, it) },
-            viewerMaxHeight, fitAvailableHeight, active, focusControls)
-    }
     if (!embeddedExpanded) OutlinedButton(onClick = { expanded = !expanded },
         modifier = Modifier.fillMaxWidth().padding(horizontal = inset).heightIn(min = 48.dp).testTag("reference-toggle")) { Text(if (expanded) "Hide reference" else "Show reference") }
-    if (image.mimeType != "application/pdf" && (embeddedExpanded || expanded)) key(image.identity, page, retry) {
-        var result by remember { mutableStateOf<ReferencePage?>(null) }
-        var failure by remember { mutableStateOf(false) }
-        LaunchedEffect(Unit) {
-            val owner = coroutineContext
-            // PdfRenderer is synchronous. Finish/close resources on IO even after disposal;
-            // recycle a result that no longer has a UI owner instead of publishing stale pages.
-            withContext(NonCancellable) {
-                try {
-                    val loaded = vm.loadPage(image, page)
-                    if (owner.isActive) result = loaded else loaded.bitmap.recycle()
-                } catch (_: Exception) { if (owner.isActive) failure = true }
-            }
-        }
-        when {
-            failure -> {
-                Text("Reference is missing or unreadable. Retry or reopen the app, then replace or remove it in the Block editor if needed.", modifier = Modifier.padding(horizontal = inset))
-                TextButton(onClick = { retry++ }) { Text("Retry reference") }
-            }
-            result == null -> Text("Loading reference…", modifier = Modifier.padding(horizontal = inset))
-            else -> {
-                val loaded = result!!
-                val density = androidx.compose.ui.platform.LocalDensity.current
-                var controlsHeight by remember { mutableStateOf(0.dp) }
-                val pageShapes = remember(shapes, page) { shapes.filter { it.page == page } }
-                Column(Modifier.fillMaxWidth().padding(horizontal = inset)
-                    .onSizeChanged { controlsHeight = with(density) { it.height.toDp() } }) {
-                    if (image.mimeType == "application/pdf") {
-                        Text("Page ${page + 1} of ${loaded.pageCount}", modifier = Modifier.testTag("reference-page"))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = { workspace.select(null); workspace.peek(false); page-- },
-                                enabled = page > 0, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Previous page") }
-                            OutlinedButton(onClick = { workspace.select(null); workspace.peek(false); page++ },
-                                enabled = page + 1 < loaded.pageCount, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Next page") }
-                        }
-                    }
-                    OverlayToolbar(workspace, shapes, pageShapes, loaded.pageCount, active)
-                }
-                // Keep the existing image/PDF painter and the same clipped viewport.
-                pages.SaveableStateProvider(page) { ZoomableReference(loaded.bitmap, inset, image.mimeType == "application/pdf",
-                    if (fitAvailableHeight) (viewerMaxHeight - controlsHeight).coerceAtLeast(1.dp) else viewerMaxHeight,
-                    fitAvailableHeight, minimumHeight = if (fitAvailableHeight) 180.dp else 1.dp,
-                    overlayEditing = active && workspace.editing) { transform ->
-                    OverlayLayer(workspace, transform, pageShapes, page, loaded.pageCount, active)
-                }
-                }
-            }
-        }
+    if (embeddedExpanded || expanded) {
+        PdfReferenceSurface(image.identity, workspace, shapes, { vm.loadPage(image, it) },
+            viewerMaxHeight, fitAvailableHeight, active, focusControls, pdf = image.mimeType == "application/pdf")
     }
 }
-
 @Composable internal fun ZoomableReference(bitmap: android.graphics.Bitmap, inset: androidx.compose.ui.unit.Dp, pdf: Boolean = false, maxHeight: androidx.compose.ui.unit.Dp = 640.dp, fitAvailableHeight: Boolean = false, resetKey: Int = 0, minimumHeight: androidx.compose.ui.unit.Dp = 1.dp, overlayEditing: Boolean = false, overlay: (@Composable BoxScope.(ReferencePageTransform) -> Unit)? = null) {
     var scale by rememberSaveable { mutableFloatStateOf(1f) }
     var offset by rememberSaveable(stateSaver = androidx.compose.runtime.saveable.Saver<Offset, List<Float>>(
